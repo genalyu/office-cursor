@@ -8,7 +8,7 @@ final class SetupWindow: NSWindow {
     private let sessionButton = NSButton()
     private let retryButton = NSButton()
     private let settings = NSButton()
-    private let instruction = NSTextField()
+    private var instruction: InstructionEditor!
     private let requestButton = NSButton()
     private let connection = NSTextField(labelWithString: "")
     private let state = NSTextField(wrappingLabelWithString: "")
@@ -27,7 +27,7 @@ final class SetupWindow: NSWindow {
     let includePage = NSButton(checkboxWithTitle: "向模型提供当前幻灯片截图", target: nil, action: nil)
 
     init(owner: NSObject, includePageChanged: Selector, chooseImages: Selector, modelSettings: Selector, toggleTab: Selector, prefersTab: Bool, toggleSession: Selector, retry: Selector, returnToEditor: Selector, accept: Selector, dismiss: Selector, submitInstruction: Selector, environmentCheck: Selector) {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 560, height: 510),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 560, height: 564),
                    styleMask: [.titled, .closable], backing: .buffered, defer: false)
         title = "PPT Cursor"
         isReleasedWhenClosed = false
@@ -54,16 +54,15 @@ final class SetupWindow: NSWindow {
         connection.font = .systemFont(ofSize: 12, weight: .medium)
         let editor = NSButton(title: "返回 PowerPoint", target: owner, action: returnToEditor)
         let sessionControls = NSStackView(views: [sessionButton, retryButton, editor])
-        instruction.placeholderString = "例如：把标题改为市场分析，或添加太阳能电站照片"
-        instruction.setAccessibilityLabel("本次修改要求")
-        instruction.target = owner
-        instruction.action = submitInstruction
-        instruction.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        instruction = InstructionEditor { [weak owner] in
+            guard let owner else { return }
+            NSApp.sendAction(submitInstruction, to: owner, from: nil)
+        }
         requestButton.title = "按要求生成建议"
         requestButton.target = owner
         requestButton.action = submitInstruction
         requestButton.bezelStyle = .rounded
-        let requestHint = NSTextField(wrappingLabelWithString: "只针对当前页，先预览再采纳；留空时使用自动预测。")
+        let requestHint = NSTextField(wrappingLabelWithString: "⌘↩ 生成 · ↩ 换行\n只针对当前页；留空时自动预测。")
         requestHint.font = .systemFont(ofSize: 11)
         requestHint.textColor = .secondaryLabelColor
         let requestControls = NSStackView(views: [requestButton, requestHint])
@@ -172,7 +171,7 @@ final class SetupWindow: NSWindow {
     func showPreview(image: NSImage, summary: String, direct: Bool, source: URL?) {
         sourceURL = source.flatMap { $0.scheme == "https" && $0.host == "commons.wikimedia.org" ? $0 : nil }
         sourceButton.isHidden = sourceURL == nil
-        resizeContent(height: 780)
+        resizeContent(height: 834)
         acceptButton.title = direct ? "采纳当前建议" : "另存建议副本…"
         previewImage.image = image
         previewSummary.stringValue = summary
@@ -184,7 +183,7 @@ final class SetupWindow: NSWindow {
     func clearPreview() {
         reviewStack.isHidden = true
         sourceURL = nil
-        resizeContent(height: 510)
+        resizeContent(height: 564)
         previewImage.image = nil
         previewSummary.stringValue = ""
     }
@@ -196,10 +195,10 @@ final class SetupWindow: NSWindow {
         requestButton.isEnabled = !applying && !connecting
     }
 
-    var requestedInstruction: String { instruction.stringValue.trimmingCharacters(in: .whitespacesAndNewlines) }
+    var requestedInstruction: String { instruction.text }
 
     func clearInstruction(ifMatching submitted: String) {
-        if requestedInstruction == submitted { instruction.stringValue = "" }
+        if requestedInstruction == submitted { instruction.text = "" }
     }
 
     func update(_ value: String) { state.stringValue = value }

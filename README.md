@@ -28,6 +28,14 @@
 
 [![PPT Cursor — real model preview replay](docs/media/demo.gif)](docs/media/demo.mp4)
 
+### 真实界面
+
+左侧是实际搜图建议和来源入口，右侧是采纳后的 PowerPoint。没有上传参考图；原有文字、箭头和编号保留。点击图片可查看原图。
+
+<table><tr><td width="33%"><a href="docs/media/source/native-review.png"><img src="docs/media/source/native-review.png" alt="真实控制窗口：自动搜图后的预览、采纳与素材来源" /></a></td><td width="67%"><a href="docs/media/source/native-accepted.png"><img src="docs/media/source/native-accepted.png" alt="真实 PowerPoint：太阳能电站照片已插入，原有流程图保持可编辑" /></a></td></tr></table>
+
+[24 秒原生界面导览](docs/media/native-walkthrough.mp4)使用这次实测的窗口截图剪辑，**不是连续录屏，也不用于测速**。[截图、版本与素材说明](docs/media/README.md)。
+
 ## 可以一起做什么
 
 | 场景 | PPT Cursor 的工作方式 |

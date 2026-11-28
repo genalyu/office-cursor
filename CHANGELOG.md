@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0 preview — build 49
+
+- Replace the fixed-height request field with a scrolling, plain-text multiline editor. Long instructions wrap without being clipped; Return inserts a newline and Command-Return submits. Keep undo, paste and the existing 1–2000-character validation.
+- Preserve input-method composition when handling the submit shortcut, and prevent Tab from inserting literal tab characters into the request.
+- Add real native-window screenshots and a reproducible 24-second screenshot walkthrough to both project READMEs. Clearly distinguish live captures, UI-only tests and edited playback from continuous recording.
+- Reverify automatic image search, source attribution, actual insertion preserving five existing objects and automatic follow-up on the public process fixture without asking for credentials.
+
 ## 0.1.0 preview — build 48
 
 - Remove the fixed initial 500 ms debounce for an explicitly submitted editing request. The worker still re-reads the foreground snapshot before prediction and retains all scope, stale-state and native writeback checks.

@@ -16,6 +16,14 @@ An edited replay of real model previews: five consecutive accepted edits, an exp
 
 [![PPT Cursor — real model preview replay](docs/media/demo.gif)](docs/media/demo.mp4)
 
+### Real application windows
+
+The actual search result and review controls on the left; the accepted image in PowerPoint on the right. No reference image was uploaded. Existing text, arrows and step numbers were preserved. Click either screenshot for its original size.
+
+<table><tr><td width="33%"><a href="docs/media/source/native-review.png"><img src="docs/media/source/native-review.png" alt="Native control window with searched image preview, acceptance controls and source link" /></a></td><td width="67%"><a href="docs/media/source/native-accepted.png"><img src="docs/media/source/native-accepted.png" alt="Actual PowerPoint window after native image insertion" /></a></td></tr></table>
+
+The [24-second native-window walkthrough](docs/media/native-walkthrough.mp4) edits screenshots from this live test. **It is not continuous screen recording or a latency benchmark.** [Capture details and credits](docs/media/README.md).
+
 ## Features
 
 - Give an explicit editing request for the current slide, then preview and accept the proposed change.

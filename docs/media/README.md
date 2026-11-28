@@ -12,7 +12,17 @@
 
 - `source/compact-shapes-after.png`: build 44 real qwen4-max preview of three aligned number labels, later accepted as an editable PowerPoint group. This is a rendered slide, not a native application screenshot; it is not part of the current video sequence.
 
-**These videos are edited preview replays, not real-time screen recordings.** Every scene is labelled accordingly. Process scenes zoom into the diagram; the solar and requested-edit slides are shown in full. Scene durations are editorial and must not be used as latency measurements. No generated mock screenshot is presented as native application footage. See the [live verification report](../QA-2026-11-28.md) for actual timings, writeback and limitations.
+## Native-window captures
+
+- `source/native-before.png`, `native-review.png`, `native-accepted.png`: unretouched window screenshots captured through the computer-use screenshot API during a real qwen4-max request on the public Native-Style-Live test deck. The request asked for a solar-power photo below the existing process. Commons search, preview, provenance and actual native insertion were verified; the original five objects were preserved, and an automatic caption proposal followed.
+- The live capture retained the already-unlocked build 40 controller to avoid another credential authorization; its worker/preview were production build 48. Therefore the pictured control window predates the new multiline input and environment-check button. It is a real recorded UI state, not a reconstruction of the newest controller. The source pictures contain only the public test deck and ordinary app controls.
+- `source/native-input-test.png`: the build 49 multiline request component in a separately identified native UI test harness. It called no model and edited no presentation; the test status is visible. It is retained as UI verification evidence, not used in the live-workflow video.
+- `source/native-solar-credit.json`: the actual selected image's provenance, also retained in the inserted picture's alternative text. It is the same public-domain NASA Topaz image credited below.
+- `native-walkthrough.mp4`: 24-second **edited native-screenshot walkthrough**, with a persistent label. It fits each complete window without repainting UI; titles and editorial scene durations are added outside the screenshots. It is not continuous recording or a physical-keyboard test. `native-walkthrough.vtt` supplies captions and `native-poster.png` is a frame from that video.
+
+Rebuild the native-screenshot walkthrough with `python3 Scripts/build-native-walkthrough.py` (FFmpeg with drawtext; optional `PPT_CURSOR_VIDEO_FONT`). The original screenshots are included, so no model, credentials or live PowerPoint session is needed for reproduction.
+
+**`promo.mp4` and `demo.mp4` are edited preview replays, not real-time screen recordings.** Every scene is labelled accordingly. Process scenes zoom into the diagram; the solar and requested-edit slides are shown in full. Scene durations are editorial and must not be used as latency measurements. No generated mock screenshot is presented as native application footage. See the [live verification report](../QA-2026-11-28.md) for actual timings, writeback and limitations.
 
 The solar image is [Topaz Solar Farm, California Valley](https://commons.wikimedia.org/wiki/File:Topaz_Solar_Farm,_California_Valley.jpg), marked public domain by Commons. Credit: Earth Observatory image by Jesse Allen, using EO-1 ALI data provided courtesy of the NASA EO-1 team; caption by Adam Voiland. Original attribution metadata is in `source/solar-credit.json` and is retained in the inserted picture's alternative text.
 
