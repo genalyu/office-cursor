@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/media/hero.svg" alt="PPT Cursor — Your next slide edit, made together." width="100%" /></p>
 
-<p align="center"><a href="README.md">简体中文</a> · English · <a href="https://github.com/genalyu/ppt-cursor/actions/workflows/preview.yml">Build &amp; tests</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="README.md">简体中文</a> · English · <a href="https://genalyu.github.io/ppt-cursor/?lang=en">Watch demos</a> · <a href="https://github.com/genalyu/ppt-cursor/actions/workflows/preview.yml">Build &amp; tests</a> · <a href="LICENSE">MIT</a></p>
 
 **An open-source AI editing companion for PowerPoint on macOS.** Keep working in your PPTX. PPT Cursor uses the current slide and recent edits to suggest what comes next. Review the preview, then press Tab or click Accept. Use ⌥⌘Return while editing text.
 
@@ -10,11 +10,11 @@ You keep the final say. Every write rechecks the document and slide baseline.
 
 ## See the workflow
 
-[18-second overview](docs/media/promo.mp4) · [74-second demo](docs/media/demo.mp4) · [Captions and credits](docs/media/README.md)
+[18-second overview](https://genalyu.github.io/ppt-cursor/?lang=en#promo) · [74-second demo](https://genalyu.github.io/ppt-cursor/?lang=en#demo) · [Captions and credits](docs/media/README.md)
 
 An edited replay of real model previews: five consecutive accepted edits, an explicit text-edit request, and an autonomously searched image. **Not a real-time screen recording; scene durations are not latency measurements.**
 
-[![PPT Cursor — real model preview replay](docs/media/demo.gif)](docs/media/demo.mp4)
+[![PPT Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/ppt-cursor/?lang=en#demo)
 
 ### Real application windows
 
@@ -22,7 +22,7 @@ The actual search result and review controls on the left; the accepted image in 
 
 <table><tr><td width="33%"><a href="docs/media/source/native-review.png"><img src="docs/media/source/native-review.png" alt="Native control window with searched image preview, acceptance controls and source link" /></a></td><td width="67%"><a href="docs/media/source/native-accepted.png"><img src="docs/media/source/native-accepted.png" alt="Actual PowerPoint window after native image insertion" /></a></td></tr></table>
 
-The [24-second native-window walkthrough](docs/media/native-walkthrough.mp4) edits screenshots from this live test. **It is not continuous screen recording or a latency benchmark.** [Capture details and credits](docs/media/README.md).
+The [24-second native-window walkthrough](https://genalyu.github.io/ppt-cursor/?lang=en#native) edits screenshots from this live test. **It is not continuous screen recording or a latency benchmark.** Watch inline, switch demos or download the MP4 on the bilingual player page. [Capture details and credits](docs/media/README.md).
 
 ## Features
 

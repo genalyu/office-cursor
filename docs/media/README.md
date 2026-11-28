@@ -1,5 +1,7 @@
 # Media provenance and reproduction
 
+[Watch the demos in your browser](https://genalyu.github.io/ppt-cursor/?lang=en). The buildless player is published by GitHub Pages from `main:/docs`, with HTTPS enforced. It serves the same repository MP4/VTT files directly; no external player, analytics, model access or credentials are involved. It supports Chinese/English, clip deep links, native video controls, captions and downloads. To preview locally, run `python3 -m http.server 8769 --bind 127.0.0.1 --directory docs` from the repository and open `http://127.0.0.1:8769/`.
+
 - `hero.svg`: original, code-authored workflow illustration, not an application screenshot.
 - `promo.mp4`: 18-second promotional overview.
 - `demo.mp4`: 74-second walkthrough of real model-generated previews and accepted changes.

@@ -11,7 +11,7 @@
 
 <p align="center">
   简体中文 · <a href="README_EN.md">English</a><br />
-  <a href="#开始使用">开始使用</a> · <a href="docs/USER-GUIDE.zh-CN.md">使用指南</a> · <a href="docs/PRODUCT-PLAN.md">路线图</a> · <a href="CONTRIBUTING.md">参与贡献</a>
+  <a href="https://genalyu.github.io/ppt-cursor/">在线演示</a> · <a href="#开始使用">开始使用</a> · <a href="docs/USER-GUIDE.zh-CN.md">使用指南</a> · <a href="docs/PRODUCT-PLAN.md">路线图</a> · <a href="CONTRIBUTING.md">参与贡献</a>
 </p>
 
 **PPT Cursor 是住在 PowerPoint 旁边的开源 AI 编辑助手。** 你继续编辑熟悉的 PPTX，AI 根据当前页和最近改动提出下一步建议。先看预览，再按 Tab 或点击采纳；文字编辑时可用 ⌥⌘Return。
@@ -22,11 +22,11 @@
 
 ## 看看协作过程
 
-[18 秒项目介绍](docs/media/promo.mp4) · [74 秒演示回放](docs/media/demo.mp4) · [字幕与素材来源](docs/media/README.md)
+[18 秒项目介绍](https://genalyu.github.io/ppt-cursor/#promo) · [74 秒演示回放](https://genalyu.github.io/ppt-cursor/#demo) · [字幕与素材来源](docs/media/README.md)
 
 下面是本次真实模型输出的剪辑回放，包含五轮连续采纳、按明确要求修改文字，以及自主搜索配图。**不是实时录屏；播放时长不代表响应速度。**
 
-[![PPT Cursor — real model preview replay](docs/media/demo.gif)](docs/media/demo.mp4)
+[![PPT Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/ppt-cursor/#demo)
 
 ### 真实界面
 
@@ -34,7 +34,7 @@
 
 <table><tr><td width="33%"><a href="docs/media/source/native-review.png"><img src="docs/media/source/native-review.png" alt="真实控制窗口：自动搜图后的预览、采纳与素材来源" /></a></td><td width="67%"><a href="docs/media/source/native-accepted.png"><img src="docs/media/source/native-accepted.png" alt="真实 PowerPoint：太阳能电站照片已插入，原有流程图保持可编辑" /></a></td></tr></table>
 
-[24 秒原生界面导览](docs/media/native-walkthrough.mp4)使用这次实测的窗口截图剪辑，**不是连续录屏，也不用于测速**。[截图、版本与素材说明](docs/media/README.md)。
+[24 秒原生界面导览](https://genalyu.github.io/ppt-cursor/#native)使用这次实测的窗口截图剪辑，**不是连续录屏，也不用于测速**。演示页可直接播放、切换视频或下载 MP4。[截图、版本与素材说明](docs/media/README.md)。
 
 ## 可以一起做什么
 
