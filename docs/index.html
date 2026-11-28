@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="PPT Cursor 的真实协作演示：预览、采纳、连续编辑和自动搜图。开源 macOS PowerPoint 助手。">
+  <meta name="color-scheme" content="dark">
+  <title>PPT Cursor · 协作演示</title>
+  <link rel="stylesheet" href="demo.css">
+  <script src="demo.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#player" data-i18n="skip">跳到视频</a>
+  <header class="site-header">
+    <a class="brand" href="https://github.com/genalyu/ppt-cursor" aria-label="PPT Cursor GitHub"><span class="brand-mark" aria-hidden="true"></span>PPT Cursor</a>
+    <nav aria-label="页面导航">
+      <a href="https://github.com/genalyu/ppt-cursor" data-i18n="source">GitHub 源码</a>
+      <a id="language" href="?lang=en#native" lang="en">English</a>
+    </nav>
+  </header>
+  <main>
+    <section class="intro" aria-labelledby="heading">
+      <p class="eyebrow" data-i18n="eyebrow">开源 PowerPoint 编辑助手 · macOS 预览版</p>
+      <h1 id="heading" data-i18n="heading">你编辑，AI 接着想。</h1>
+      <p class="lead" data-i18n="lead">继续使用熟悉的 PowerPoint。说清想改什么，先看建议，再决定采纳；下一步协作随之继续。</p>
+      <a class="download" id="install-link" href="https://github.com/genalyu/ppt-cursor#开始使用" data-i18n="install">下载与安装</a>
+    </section>
+
+    <section class="showcase" aria-label="协作演示" id="showcase">
+      <div class="player-heading">
+        <div><p class="eyebrow" id="clip-kind">真实窗口 · 截图剪辑</p><h2 id="clip-title">在 PowerPoint 中预览和采纳</h2></div>
+        <button id="play" type="button" aria-controls="player" data-i18n="play">播放演示</button>
+      </div>
+      <video id="player" controls playsinline preload="metadata" poster="media/native-poster.png" aria-label="PPT Cursor 协作演示" tabindex="0">
+        <source src="media/native-walkthrough.mp4" type="video/mp4">
+        <track kind="captions" src="media/native-walkthrough.vtt" srclang="en" label="English">
+        <p>浏览器无法播放视频。<a href="media/native-walkthrough.mp4" download>下载 MP4</a></p>
+      </video>
+      <div class="clip-picker" role="group" aria-label="选择演示" id="clip-picker">
+        <button type="button" data-clip="native" aria-pressed="true" aria-controls="player"><span data-i18n="native">原生界面导览</span><small data-i18n="nativeMeta">24 秒 · 实际窗口截图</small></button>
+        <button type="button" data-clip="demo" aria-pressed="false" aria-controls="player"><span data-i18n="demo">完整协作回放</span><small data-i18n="demoMeta">74 秒 · 五轮连续采纳</small></button>
+        <button type="button" data-clip="promo" aria-pressed="false" aria-controls="player"><span data-i18n="promo">项目介绍</span><small data-i18n="promoMeta">18 秒 · 快速了解</small></button>
+      </div>
+      <p id="clip-description">真实窗口展示自动搜图的建议、来源入口和采纳后的 PowerPoint。未上传参考图，原有流程图保持可编辑。</p>
+      <p class="disclosure" data-i18n="disclosure">以上为真实测试截图或模型预览的剪辑，非连续录屏。播放时长不代表模型响应速度。</p>
+      <div class="player-footer"><a id="video-download" href="media/native-walkthrough.mp4" download data-i18n="download">下载当前视频</a><p id="playback-status" role="status" aria-live="polite"></p></div>
+    </section>
+
+    <section class="next" aria-labelledby="next-heading">
+      <div><h2 id="next-heading" data-i18n="next">用自己的节奏继续</h2><p data-i18n="nextBody">输入具体要求，或者让 AI 根据当前页提出建议。采纳、忽略、暂停，都由你决定。</p></div>
+      <div class="resources">
+        <a href="https://github.com/genalyu/ppt-cursor/blob/main/docs/USER-GUIDE.zh-CN.md" data-i18n="guide">使用指南</a>
+        <a href="https://github.com/genalyu/ppt-cursor/blob/main/docs/QA-2026-11-28.md" data-i18n="verification">实测与限制</a>
+        <a href="https://github.com/genalyu/ppt-cursor/blob/main/docs/media/README.md" data-i18n="credits">素材与截图来源</a>
+      </div>
+    </section>
+    <p class="requirements" data-i18n="requirements">需要 macOS 13+、桌面版 PowerPoint、Python/Pillow、LibreOffice 和可用的模型连接。当前安装包为预览版，尚未 Apple 公证。</p>
+    <noscript><p>可直接播放上方视频；也可下载 <a href="media/demo.mp4">74 秒协作回放</a>或<a href="media/promo.mp4">18 秒项目介绍</a>。</p></noscript>
+  </main>
+  <footer><span>PPT Cursor · MIT</span><span data-i18n="footer">你的幻灯片，你来决定。</span></footer>
+</body>
+</html>
