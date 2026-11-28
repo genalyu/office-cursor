@@ -17,7 +17,7 @@ The target is a dependable human–AI PowerPoint workflow with the installation,
 - [x] Control window provides readable progress, a current preview, accept/dismiss, pause/retry and recovery actions.
 - [x] Model setup, inaccessible credentials and dependencies have actionable feedback; key-free diagnostic UI verified in build 45, stale/write-failure recovery verified in build 46.
 - [ ] Cancellation, switching documents, stale responses and failures preserve user work.
-- [x] Regression checks and packaging pass locally and on CI through build 51; downloaded release checksum, signature and worker/bridge-source matches verified.
+- [x] Regression checks and packaging pass locally and on CI through build 52; downloaded release checksum, signature and worker/bridge-source matches verified.
 - [x] Current Apple Silicon preview download, prerequisites and troubleshooting. Intel builds and a broader compatibility matrix remain open.
 - [x] Bilingual README with concise value proposition, verified preview renders, workflow and installation; real native-window screenshots now show image review and accepted PowerPoint results.
 - [x] Short promotional video, longer demo replay and a 24-second native-screenshot walkthrough, with source provenance and explicit non-real-time labelling. Continuous native screen recording remains open.
@@ -25,7 +25,7 @@ The target is a dependable human–AI PowerPoint workflow with the installation,
 - [x] Reproducible media sources, captions, credits and the existing public demo deck.
 - [x] Contribution guide, architecture, roadmap, changelog, security policy, issue/PR templates and useful repository metadata.
 
-## Current priorities after build 51
+## Current priorities after build 52
 
 - Compact native additions now pass real-model label generation, editable group acceptance and automatic continuation. The aligned-label request took 4.608 s model / 2.404 s render; the next compact proposal took 6.686 / 1.732 s. Broaden representative diagrams and complex-style coverage without sacrificing output fidelity.
 - Broaden real-provider timing samples beyond the verified API font-size and CLI requested-text scenarios. Temporary format/duration metrics are implemented without logging prompts or slide contents.
@@ -36,6 +36,7 @@ The target is a dependable human–AI PowerPoint workflow with the installation,
 - Invalid model proposals now receive one bounded immediate correction before backoff; tests distinguish malformed content from service/render faults and prohibit repair after stale-state or stop detection. Live arrow insertion and continuation pass, but naturally occurring real-provider repair remains a separate coverage item.
 - Failed acceptance now retains retry controls, with a real rejection → retry → acceptance → continuation test. Returning to the source after cross-document cancellation also passed a fresh requested edit, native acceptance and automatic continuation without reauthorizing the provider.
 - Uniform bold/italic now pass native writeback and real-provider acceptance. Broaden text color/alignment and mixed-run editing, add continuous native UI footage and finish the remaining live gates above. Native screenshots and an explicitly edited screenshot walkthrough are published; the new multiline input passed isolated UI verification.
+- Metadata and full-page reads now have a bounded deadline, with a separate read-failure state and safe transient recovery. Real text acceptance and automatic continuation passed with build 52 worker/preview. An isolated real-write/pause test stopped at metadata-read timeout before launching its worker; its public deck stayed unchanged. This remains unverified and must not be reported as passed.
 - Reuse the already-unlocked running connection while the owner is away; avoid restarts or credential operations requiring their interaction.
 
 ## Benchmark
