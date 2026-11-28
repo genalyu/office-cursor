@@ -14,12 +14,14 @@ python3 Scripts/test-text-edits.py
 python3 Scripts/test-shape-inserts.py
 python3 Scripts/test-instructions.py
 python3 Scripts/test-proposal-repair.py
+python3 Scripts/test-document-read.py
 python3 Scripts/test-staged-history.py
 python3 Scripts/test-fast-preview.py
 python3 Scripts/test-render-workspace.py
 python3 Scripts/test-checkpoints.py
 python3 Scripts/test-web-assets.py
 ./Scripts/test-session-status.sh
+./Scripts/test-bridge-read-timeout.sh
 ./Scripts/test-environment.sh
 ./Scripts/test-model-connection.sh
 ./Scripts/test-preview-placement.sh

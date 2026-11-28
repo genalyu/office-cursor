@@ -3,6 +3,7 @@ import Foundation
 /// Worker protocol and compact menu-bar labels share one vocabulary.
 enum SessionPhase: String, CaseIterable {
     case read = "读取"
+    case readFailed = "读取失败"
     case predict = "预测"
     case search = "搜素材"
     case render = "生成预览"
@@ -34,6 +35,7 @@ enum SessionPhase: String, CaseIterable {
     static func workerExit(_ code: Int32, detail: String) -> SessionPhase {
         if code == 0 { return .paused }
         if code == 3 { return .cancelled }
+        if code == 4 { return .readFailed }
         let missing = ["找不到 LibreOffice", "找不到装有 Pillow", "缺少 Pillow", "找不到 osascript", "找不到 swift", "No module named 'PIL'"]
         return missing.contains(where: detail.contains) ? .environment : .error
     }
@@ -41,6 +43,7 @@ enum SessionPhase: String, CaseIterable {
     var explanation: String {
         switch self {
         case .read: return "正在核对当前文稿和页面。"
+        case .readFailed: return "请确认 PowerPoint 能正常操作，处理待办弹窗后重试。无需更换模型密钥。"
         case .predict: return "模型正在准备下一步建议，你可以继续编辑。"
         case .search: return "正在搜索并检查公开图片素材。"
         case .render: return "正在生成修改后的预览。"

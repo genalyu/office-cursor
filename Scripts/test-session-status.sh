@@ -20,6 +20,8 @@ precondition(SessionPhase.authorizing.title(elapsed: 100) == "等待授权")
 precondition(SessionPhase.workerExit(1, detail: "找不到装有 Pillow 的 Python 3 环境") == .environment)
 precondition(SessionPhase.workerExit(1, detail: "HTTP 401 invalid API key") == .error)
 precondition(SessionPhase.workerExit(3, detail: "page changed") == .cancelled)
+precondition(SessionPhase.workerExit(4, detail: "PowerPoint read failed") == .readFailed)
+precondition(SessionPhase.readFailed.title(elapsed: 400) == "读取失败")
 precondition(SessionPhase.workerExit(0, detail: "") == .paused)
 print("Session phases, worker compatibility and elapsed-time labels passed")
 SWIFT

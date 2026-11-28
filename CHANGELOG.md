@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0 preview — build 52
+
+- Bound both current-document and full-page reads to 30 seconds, with a one-second termination grace period for unresponsive readers. Never apply this deadline to native writes or unknown operations.
+- Distinguish PowerPoint read failures from model connection errors. Provide actionable, path-redacted guidance; transient read timeouts retry and invalidate stale inference instead of masquerading as background waiting.
+- Add real-process timeout/recovery tests, including a reader that ignores SIGTERM, plus worker recovery and failure-classification regressions. Reverify actual text acceptance and automatic continuation using the existing unlocked connection.
+
 ## 0.1.0 preview — build 51
 
 - Immediately retry one proposal that fails model-output validation, retaining the original request and immutable page context. Provide fixed, category-specific correction guidance rather than replaying untrusted response contents as instructions.

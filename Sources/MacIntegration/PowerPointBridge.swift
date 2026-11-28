@@ -80,25 +80,8 @@ public enum PowerPointBridge {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         process.arguments = ["-l", "JavaScript", script.path] + arguments
-        let output = Pipe()
-        process.standardOutput = output
-        process.standardError = output
-        try process.run()
-        // A macOS authorization dialog can hold the first document lookup indefinitely.
-        // Only the metadata reader is safe to interrupt here. An apply operation may be mid-write.
-        let lookupDeadline = DispatchWorkItem {
-            if process.isRunning { process.terminate() }
-        }
-        if arguments == ["document"] {
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 30, execute: lookupDeadline)
-        }
-        defer { lookupDeadline.cancel() }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        let data = try BridgeProcess.collect(process, arguments: arguments)
         guard process.terminationStatus == 0 else {
-            if arguments == ["document"] && process.terminationReason == .uncaughtSignal {
-                throw BridgeFailure("未能及时读取当前文稿。请处理 macOS 或 PowerPoint 的弹窗，然后再次点击“启动开放式预测”。")
-            }
             let detail = String(decoding: data, as: UTF8.self)
             throw BridgeFailure(BridgeFailure.message(forScriptError: detail, applying: arguments.first == "apply"))
         }

@@ -167,6 +167,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard documentLookup == nil else { return }
         let request = UUID()
         documentLookup = request
+        setPhase(.read)
         message("正在读取 PowerPoint 当前文稿…")
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             guard self.documentLookup == request else { return }
@@ -181,11 +182,12 @@ final class Controller: NSObject, NSApplicationDelegate {
                 case .success(let document?):
                     self.startNativeSession(document)
                 case .success(nil):
+                    self.setPhase(.document)
                     self.message("请打开或保存本地 PPTX")
                     DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.checkForDocument() }
                 case .failure(let error):
                     self.awaitingDocument = false
-                    self.setPhase(.error)
+                    self.setPhase(.readFailed)
                     self.updateSessionControls()
                     self.message(error.localizedDescription)
                 }
@@ -439,7 +441,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.followsActiveDocument = true
                     self.startNativeSession(document, instruction: instruction)
                 case .failure(let error):
-                    self.setPhase(.failed)
+                    self.setPhase(.readFailed)
                     self.message(error.localizedDescription)
                 }
                 self.updateSessionControls()
