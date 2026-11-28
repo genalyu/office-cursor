@@ -20,7 +20,8 @@ def predictions(sequence):
             document = str(source) if slide else str(Path(tmp) / "other.pptx")
             states.append(json.dumps(dict(document=document, slideID=slide, width=720, height=540,
                                           objects=[dict(id="shape", x=x)])))
-        def record(source, selector, history_file, *args):
+        def record(source, selector, history_file, *args, **kwargs):
+            assert kwargs.get("overlap_render") is True
             history = json.loads(history_file.read_text())
             assert all(str(state["slideID"]) == selector for state in history)
             observed.append([state["objects"][0]["x"] for state in history])
@@ -58,7 +59,7 @@ def accepted_baselines(save_before_last_edit):
                 source.write_bytes(b"new saved version")
             for item in (next_edit, next_edit):
                 yield json.dumps(item)
-        def predict(baseline, selector, history_file, candidate, *args):
+        def predict(baseline, selector, history_file, candidate, *args, **kwargs):
             reads.append(baseline.read_bytes())
             if len(reads) == 1:
                 candidate.mkdir()
@@ -121,7 +122,7 @@ def dismissed_history(mark_dismissed):
                   state(2, 0), state(2, 20), state(2, 20),
                   state(1, 10), state(1, 30), state(1, 30)]
         requests = []
-        def predict(baseline, page, history_file, candidate, refs, dismissed, *args):
+        def predict(baseline, page, history_file, candidate, refs, dismissed, *args, **kwargs):
             requests.append((page, list(dismissed)))
             if len(requests) == 1:
                 candidate.mkdir()
@@ -165,7 +166,7 @@ with tempfile.TemporaryDirectory() as tmp:
         return dict(document=str(source), slideID=1, objects=[dict(id="shape", x=x)])
     states = iter(map(json.dumps, [page(0), page(0), page(0), "deferred", "deferred"]))
     requests = []
-    def propose(baseline, selector, history_file, candidate, refs, dismissed, image, api, check):
+    def propose(baseline, selector, history_file, candidate, refs, dismissed, image, api, check, **kwargs):
         requests.append(json.loads(history_file.read_text())[-1])
         if len(requests) == 1:
             candidate.mkdir()
@@ -195,7 +196,7 @@ with tempfile.TemporaryDirectory() as tmp:
     current = dict(document=str(source), slideID=1, objects=[dict(id="figure", x=0)])
     samples = iter(map(json.dumps, [current, current, current, "deferred", "deferred", current]))
     events = []
-    def render_in_background(baseline, selector, history_file, candidate, refs, dismissed, image, api, check):
+    def render_in_background(baseline, selector, history_file, candidate, refs, dismissed, image, api, check, **kwargs):
         check()
         check()
         candidate.mkdir()
@@ -222,7 +223,7 @@ with tempfile.TemporaryDirectory() as tmp:
         for clock[0], sample in samples:
             yield sample
     with patch.object(staging.subprocess, "check_output", side_effect=read_samples()), \
-         patch.object(staging, "predict_preview", side_effect=lambda *args: reviews.append(clock[0])), \
+         patch.object(staging, "predict_preview", side_effect=lambda *args, **kwargs: reviews.append(clock[0])), \
          patch.object(staging.time, "monotonic", side_effect=lambda: clock[0]), patch.object(staging.time, "sleep"):
         try:
             staging.watch_preview(source, folder / "preview", folder / "canvas")
@@ -293,7 +294,7 @@ with tempfile.TemporaryDirectory() as tmp:
         if len(rounds) == 51:
             raise StopIteration()
         return json.dumps(current[0])
-    def predict_round(baseline, selector, history_file, candidate, *args):
+    def predict_round(baseline, selector, history_file, candidate, *args, **kwargs):
         history = json.loads(history_file.read_text())
         rounds.append(history)
         if len(rounds) <= 50:

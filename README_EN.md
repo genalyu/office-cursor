@@ -83,6 +83,8 @@ Common text edits and new native shapes use compact instructions. Actual qwen4-m
 
 Session profile reuse reduced warm full-preview time from **2.206–2.276 s to 1.499–1.517 s** in a same-slide benchmark, preserving all RGBA pixels and PPTX parts. Cold initialization remains. A three-label response is 517 bytes in compact form versus 2,626 bytes as DrawingML. Neither the payload reduction nor these samples imply a fixed speedup for every model or document; complex styling retains the full DrawingML path.
 
+Build 50 prepares the before-page render while the model responds. One real text request reached display-ready in **5.11 s**, including 1.71 s model and 1.09 s result rendering; native acceptance and continuation passed. With a fixed simulated 2-second model, the controlled benchmark measured 4.23–4.66 s → 3.28–3.33 s with identical preview pixels and PPTX parts. [Reproduction and timing definitions](docs/PERFORMANCE.md).
+
 [Validation notes](docs/QA-2026-11-28.md) distinguish mocked regressions from live provider requests and actual PowerPoint writes. [Quality roadmap](docs/PRODUCT-PLAN.md).
 
 ## Privacy

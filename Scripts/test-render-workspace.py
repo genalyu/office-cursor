@@ -5,6 +5,7 @@ from pathlib import Path
 import sys
 import tempfile
 import time
+import threading
 import unittest
 from unittest.mock import patch
 from urllib.parse import urlsplit, unquote
@@ -15,6 +16,40 @@ spec.loader.exec_module(staging)
 
 
 class RenderWorkspaceTests(unittest.TestCase):
+    def test_baseline_preparation_overlaps_model_and_recovers_from_failure(self):
+        source = Path(__file__).resolve().parents[1] / 'Examples/Tab-Demo.pptx'
+        state = dict(document=str(source),slideID=256,width=720,height=540,objects=[])
+        for fail in (False, True):
+            with self.subTest(fail=fail), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                history = root/'history.json'; history.write_text(json.dumps([state]))
+                started = threading.Event()
+                main_thread = threading.get_ident()
+                def export(*args):
+                    self.assertNotEqual(threading.get_ident(),main_thread)
+                    self.assertIsNotNone(staging._render_workspace.get())
+                    started.set()
+                    if fail: raise ValueError('speculative export failed')
+                def model(*args):
+                    self.assertTrue(started.wait(timeout=2))
+                    return dict(summary='Insert public image',drawing='',replaceID=None,
+                                referenceID='reference-0',placement=dict(x=0,y=0,width=100,height=100))
+                def render(source,slide,fragment,output,*args,**kwargs):
+                    self.assertEqual(kwargs['baseline_image'] is None, fail)
+                    if not fail:self.assertEqual(kwargs['baseline_image'].read_bytes(),b'baseline')
+                    output.mkdir(); return True
+                with patch.object(staging,'copy_live_geometry',return_value=None), \
+                     patch.object(staging,'model_shapes',return_value=[]), \
+                     patch.object(staging,'reference_inputs',return_value=([dict(id='reference-0')],[])), \
+                     patch.object(staging,'slide_page',return_value=1), \
+                     patch.object(staging,'export_page',side_effect=export), \
+                     patch.object(staging,'page_png',side_effect=lambda pdf,out:out.write_bytes(b'baseline')), \
+                     patch.object(staging,'api_proposal',side_effect=model), \
+                     patch.object(staging,'render_pair',side_effect=render):
+                    staging.predict_preview(source,'256',history,root/'out',references=[Path('public.png')],
+                                            api={'model':'test'},overlap_render=True)
+                self.assertTrue((root/'out/metrics.json').exists())
+
     def test_nested_exports_reuse_profile_but_sessions_are_isolated(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -106,8 +141,43 @@ def benchmark():
     print(json.dumps({'samples':records,'identicalPreviewPixelsAndPPTXParts':True},indent=2))
 
 
+def overlap_benchmark():
+    from PIL import Image, ImageChops
+    from zipfile import ZipFile
+    source = Path(__file__).resolve().parents[1]/'Examples/Tab-Demo.pptx'
+    records=[]
+    with tempfile.TemporaryDirectory() as folder:
+        root=Path(folder)
+        state=dict(document=str(source),slideID=256,width=720,height=540,objects=[
+            dict(id=json.dumps([f'TextBox {i}',1],separators=(',',':')),text=text,
+                 x=60+(i-1)*190,y=200,width=145,height=45,rotation=0,fontSize=22)
+            for i,text in enumerate(('Research','Design','Deliver'),1)])
+        history=root/'history.json';history.write_text(json.dumps([state]))
+        def model(*args):
+            time.sleep(2) # Controlled network stand-in; not a real-provider measurement.
+            return dict(summary='Update first label',drawing='',replaceID=2,
+                        textEdit=dict(text='Discover',fontSize=None))
+        for index,overlap in enumerate((False,True,False,True)):
+            started=time.monotonic()
+            with patch.object(staging,'api_proposal',side_effect=model):
+                staging.predict_preview(source,'256',history,root/str(index),api={'model':'test'},
+                                        overlap_render=overlap)
+            records.append(dict(overlap=overlap,seconds=round(time.monotonic()-started,3),
+                                metrics=json.loads((root/str(index)/'metrics.json').read_text())))
+        for index in (1,2,3):
+            for name in ('before.png','after.png','overlay.png'):
+                with Image.open(root/'0'/name) as a,Image.open(root/str(index)/name) as b:
+                    assert a.size==b.size
+                    assert all(high==0 for low,high in ImageChops.difference(a.convert('RGBA'),b.convert('RGBA')).getextrema())
+            with ZipFile(root/'0/after.pptx') as a,ZipFile(root/str(index)/'after.pptx') as b:
+                assert a.namelist()==b.namelist() and all(a.read(n)==b.read(n) for n in a.namelist())
+    print(json.dumps(dict(simulatedModelSeconds=2,samples=records,identicalPreviewPixelsAndPPTXParts=True),indent=2))
+
+
 if __name__=='__main__':
-    if '--benchmark' in sys.argv:
+    if '--overlap-benchmark' in sys.argv:
+        overlap_benchmark()
+    elif '--benchmark' in sys.argv:
         benchmark()
     else:
         unittest.main()

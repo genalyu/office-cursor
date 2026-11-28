@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0 preview — build 50
+
+- Prepare the immutable before-page preview while the model responds, then reuse it when rendering the proposed result. The renderer keeps its private session profile, joins background work before another export and falls back to full rendering if preparation fails. Existing freshness and writeback checks remain intact.
+- Add local phase timings for foreground checks, other prediction work, final confirmation, native startup and display initialization. Background rendering is labelled as overlapping work, not added twice to elapsed time.
+- Add deterministic overlap/fallback tests and a reproducible same-output benchmark. With a simulated 2-second model call, four local runs measured 4.23–4.66 s sequential versus 3.28–3.33 s overlapping; all preview pixels and PPTX parts matched. These are controlled samples, not a fixed provider speed guarantee.
+
 ## 0.1.0 preview — build 49
 
 - Replace the fixed-height request field with a scrolling, plain-text multiline editor. Long instructions wrap without being clipped; Return inserts a newline and Command-Return submits. Keep undo, paste and the existing 1–2000-character validation.

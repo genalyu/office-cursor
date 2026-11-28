@@ -12,6 +12,51 @@ spec.loader.exec_module(staging)
 
 
 class InstructionTests(unittest.TestCase):
+    def test_timing_separates_search_checks_from_network_work(self):
+        source = Path(__file__).resolve().parents[1] / "Examples/Tab-Demo.pptx"
+        state = dict(document=str(source), slideID=256, width=720, height=540, objects=[])
+        clock = [0.0]
+        def check():
+            clock[0] += 0.25
+        answers = iter([
+            dict(summary="搜图", drawing="", replaceID=None, imageSearch="solar power"),
+            dict(summary="添加照片", drawing="", replaceID=None, referenceID="reference-0",
+                 placement=dict(x=10,y=10,width=100,height=100), imageSearch=None)])
+        def model(*args):
+            clock[0] += 2
+            return next(answers)
+        def search(query, directory, verify):
+            clock[0] += 3
+            verify()
+            return [dict(path=Path("image.png"),title="public image",license="Public domain")]
+        def render(source, slide, fragment, output, *args, **kwargs):
+            clock[0] += 1
+            output.mkdir()
+            return True
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            history = root / "history.json"
+            history.write_text(json.dumps([state]))
+            with patch.object(staging.time, "monotonic", side_effect=lambda:clock[0]), \
+                    patch.object(staging, "copy_live_geometry", return_value=None), \
+                    patch.object(staging, "model_shapes", return_value=[]), \
+                    patch.object(staging, "api_proposal", side_effect=model), \
+                    patch.object(staging, "web_search", side_effect=search), \
+                    patch.object(staging, "reference_inputs", return_value=([dict(id="reference-0")], [])), \
+                    patch.object(staging, "render_pair", side_effect=render):
+                staging.predict_preview(source, "256", history, root / "out", api={"model":"test"},
+                                        check_current=check)
+            metrics = json.loads((root / "out/metrics.json").read_text())
+            self.assertEqual(metrics["modelSeconds"], [2, 2])
+            self.assertEqual(metrics["searchSeconds"], 3)
+            self.assertEqual(metrics["renderSeconds"], 1)
+            self.assertGreaterEqual(metrics["foregroundCheckSeconds"], 1)
+            self.assertEqual(metrics["predictionSeconds"], clock[0])
+            self.assertEqual(metrics["localProcessingSeconds"], 0)
+            self.assertAlmostEqual(sum(metrics["modelSeconds"]) + sum(metrics[k] for k in
+                ("searchSeconds", "renderSeconds", "foregroundCheckSeconds", "localProcessingSeconds")),
+                metrics["predictionSeconds"])
+
     def test_explicit_request_skips_only_initial_debounce(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

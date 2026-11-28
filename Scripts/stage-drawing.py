@@ -3,7 +3,8 @@
 import argparse
 import base64
 from contextlib import contextmanager
-from contextvars import ContextVar
+from contextvars import ContextVar, copy_context
+from concurrent.futures import ThreadPoolExecutor
 import fcntl
 import http.client
 import hashlib
@@ -1050,20 +1051,40 @@ def api_proposal(settings, instructions, context, images, schema):
 
 
 def predict_preview(source, selector, history_file, output, references=(), dismissed=(), include_page=False, api=None,
-                    check_current=None, invisible_proposal=None, user_instruction=None):
+                    check_current=None, invisible_proposal=None, user_instruction=None, overlap_render=False):
     """Ask the selected model for one edit, then stage and render its result."""
+    prediction_started = time.monotonic()
     history = json.loads(history_file.read_text())
     if not isinstance(history, list) or not history:
         raise ValueError("Expected at least one slide snapshot")
-    metrics = {"version": 1, "modelSeconds": [], "searchSeconds": 0, "renderSeconds": 0,
+    metrics = {"version": 2, "modelSeconds": [], "searchSeconds": 0, "renderSeconds": 0,
+               "foregroundCheckSeconds": 0,
                "requestedEdit": user_instruction is not None}
+    raw_check = check_current
+    if raw_check:
+        def check_current():
+            started = time.monotonic()
+            try:
+                return raw_check()
+            finally:
+                metrics["foregroundCheckSeconds"] += time.monotonic() - started
+
+    def write_metrics():
+        elapsed = time.monotonic() - prediction_started
+        measured = (sum(metrics["modelSeconds"]) + metrics["searchSeconds"] +
+                    metrics["renderSeconds"] + metrics["foregroundCheckSeconds"] +
+                    metrics.get("baselineJoinSeconds", 0))
+        metrics["localProcessingSeconds"] = round(max(0, elapsed - measured), 3)
+        metrics["predictionSeconds"] = round(elapsed, 3)
+        metrics["foregroundCheckSeconds"] = round(metrics["foregroundCheckSeconds"], 3)
+        (output / "metrics.json").write_text(json.dumps(metrics))
     # Retain only model context. Document paths and unrelated pages stay local.
     states = []
     for state in history:
         if str(state["slideID"]) != selector or state["document"] != history[-1]["document"]:
             raise ValueError("History must belong to one slide and document")
         states.append({key: state[key] for key in ("width", "height", "objects", "selectedIDs", "textSelection", "editingText", "acceptedSuggestion") if key in state})
-    with tempfile.TemporaryDirectory() as directory, render_workspace(Path(directory)):
+    with tempfile.TemporaryDirectory() as directory, render_workspace(Path(directory)), ThreadPoolExecutor(max_workers=1) as renderer:
         scratch = Path(directory)
         baseline = scratch / "baseline.pptx"
         tree = copy_live_geometry(source, selector, states[-1], baseline)
@@ -1185,6 +1206,17 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
             return answer
 
         print("正在根据当前页和最近编辑预测下一步…", flush=True)
+        prepared_baseline = None
+        if overlap_render and not include_page:
+            # Only the immutable local baseline is rendered speculatively. Join
+            # before another export uses this session's private Office profile.
+            def prepare_baseline():
+                started = time.monotonic()
+                export_page(scratch, slide_page(baseline, selector), [baseline])
+                image = scratch / "prepared-before.png"
+                page_png(str(scratch / "baseline.pdf"), image)
+                return image, time.monotonic() - started
+            prepared_baseline = renderer.submit(copy_context().run, prepare_baseline)
         proposal = ask(prompt, context, flags)
         web_sources = {}
         if check_current:
@@ -1198,12 +1230,14 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
             phase("搜素材")
             print("正在联网搜索相关公开素材…", flush=True)
             search_started = time.monotonic()
+            checks_before_search = metrics["foregroundCheckSeconds"]
             try:
                 assets = web_search(query, model_dir / "web", check_current)
             except (OSError, ValueError, http.client.HTTPException):
                 assets = []
                 print("素材搜索暂不可用，继续生成其他编辑建议。", flush=True)
-            metrics["searchSeconds"] = round(time.monotonic() - search_started, 3)
+            metrics["searchSeconds"] = round(max(0, time.monotonic() - search_started -
+                (metrics["foregroundCheckSeconds"] - checks_before_search)), 3)
             offset = len(references)
             references = list(references) + [(asset["path"], asset["title"]) for asset in assets]
             catalog, reference_flags = reference_inputs(references, model_dir) if references else ([], [])
@@ -1236,6 +1270,16 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
         if proposal.get("referenceID") is not None or proposal["drawing"].strip():
             phase("生成预览")
             print("正在生成画布预览…", flush=True)
+            if prepared_baseline is not None:
+                waiting = time.monotonic()
+                try:
+                    page_image, background_seconds = prepared_baseline.result()
+                    metrics["overlappedBaselineSeconds"] = round(background_seconds, 3)
+                except (OSError, ValueError, subprocess.SubprocessError):
+                    # Failed speculative preparation falls back to the existing
+                    # complete renderer; it must not make a valid edit fail.
+                    page_image = None
+                metrics["baselineJoinSeconds"] = round(time.monotonic() - waiting, 3)
         if proposal.get("referenceID") is not None:
             matches = [ref for entry, ref in zip(catalog, references) if entry["id"] == proposal["referenceID"]]
             if len(matches) != 1 or proposal["drawing"].strip() or proposal["replaceID"] is not None:
@@ -1249,7 +1293,7 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
                     proposal["summary"] += " · 网络素材（" + provenance["license"] + "）"
                 (output / "summary.txt").write_text(proposal["summary"])
                 metrics["renderSeconds"] = round(time.monotonic() - render_started, 3)
-                (output / "metrics.json").write_text(json.dumps(metrics))
+                write_metrics()
                 print(proposal["summary"])
                 return
             return proposal["summary"]
@@ -1278,7 +1322,7 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
             return proposal["summary"]
         print(f"预览生成耗时 {time.monotonic() - render_started:.1f} 秒", flush=True)
         metrics["renderSeconds"] = round(time.monotonic() - render_started, 3)
-        (output / "metrics.json").write_text(json.dumps(metrics))
+        write_metrics()
         (output / "summary.txt").write_text(proposal["summary"])
         if acceptance:
             (output / "accept.json").write_text(json.dumps(acceptance))
@@ -1400,6 +1444,9 @@ def instruction_text(request, source, state):
 
 def watch_preview(source, destination, session_canvas=None, references=(), include_page=False, api=None, instruction=None):
     """Wait for a settled object edit in this open document, then render one current proposal."""
+    watch_started = time.monotonic()
+    first_preview = True
+    capture_seconds = 0
     resources = Path(__file__).resolve().parent
     script = resources / "PPTCursor_MacIntegration.bundle/snapshot.js"
     if not script.is_file():
@@ -1409,7 +1456,8 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
     reported_wait = False
 
     def capture():
-        nonlocal timed_out, deferred_since, reported_wait
+        nonlocal timed_out, deferred_since, reported_wait, capture_seconds
+        capture_started = time.monotonic()
         try:
             data = subprocess.check_output(["/usr/bin/osascript", "-l", "JavaScript", str(script), "settled"], timeout=20,
                                            stderr=subprocess.PIPE)
@@ -1421,6 +1469,8 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                 print("正在读取 PowerPoint。若有打开的对话框，请处理后继续编辑。", file=sys.stderr, flush=True)
             timed_out = True
             return "deferred"
+        finally:
+            capture_seconds += time.monotonic() - capture_started
         timed_out = False
         state = json.loads(data)
         if state == "deferred":
@@ -1558,7 +1608,9 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                 try:
                     args = (baseline, str(state["slideID"]), history_file, candidate, references,
                             dismissed, include_page, api, check_current)
-                    request_options = {"user_instruction": user_instruction} if user_instruction is not None else {}
+                    request_options = {"overlap_render": True}
+                    if user_instruction is not None:
+                        request_options["user_instruction"] = user_instruction
                     invisible = predict_preview(*args, **request_options)
                     if session_canvas and isinstance(invisible, str):
                         if user_instruction is not None:
@@ -1567,7 +1619,7 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                             instruction = None
                             continue
                         print("当前页已符合上一条建议，正在检查其他改进。", flush=True)
-                        if isinstance(predict_preview(*args, invisible_proposal=invisible), str):
+                        if isinstance(predict_preview(*args, invisible_proposal=invisible, overlap_render=True), str):
                             empty_rounds += 1
                             delay = retry_delay(empty_rounds)
                             review_after = time.monotonic() + delay
@@ -1607,6 +1659,8 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                     print(f"本次预测失败：{error}{recovery}", file=sys.stderr, flush=True)
                     continue
                 if candidate.exists():
+                    confirmation_started = time.monotonic()
+                    reads_before_confirmation = capture_seconds
                     confirmed = capture()
                     while confirmed == "deferred":
                         phase("待切回")
@@ -1614,6 +1668,19 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                         confirmed = capture()
                     if confirmed == state and file_revision(source) == source_revision:
                         (candidate / "baseline.json").write_text(json.dumps(state))
+                        metrics_file = candidate / "metrics.json"
+                        if metrics_file.exists():
+                            metrics = json.loads(metrics_file.read_text())
+                            metrics["confirmationSeconds"] = round(time.monotonic() - confirmation_started, 3)
+                            metrics["confirmationReadSeconds"] = round(capture_seconds - reads_before_confirmation, 3)
+                            if first_preview:
+                                # Includes foreground/debounce/retry waits, if any. Never
+                                # describe this as controller click-to-display latency.
+                                metrics["firstWatchSeconds"] = round(time.monotonic() - watch_started, 3)
+                                metrics["firstWatchReadSeconds"] = round(capture_seconds, 3)
+                            metrics["previewLaunchRequestedAt"] = time.time()
+                            metrics_file.write_text(json.dumps(metrics))
+                        first_preview = False
                         if session_canvas:
                             with preview_transaction() as active:
                                 if not active:

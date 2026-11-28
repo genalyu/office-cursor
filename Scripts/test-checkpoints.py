@@ -62,7 +62,7 @@ class CheckpointTests(unittest.TestCase):
                 observed = []
                 current = dict(state)
                 current.pop("acceptedSuggestion")
-                def predict(baseline, selector, history_file, *args):
+                def predict(baseline, selector, history_file, *args, **kwargs):
                     observed.append((baseline.read_bytes(), json.loads(history_file.read_text())))
                     raise StopIteration()
                 with patch.object(staging.subprocess, "check_output", return_value=json.dumps(current)), \

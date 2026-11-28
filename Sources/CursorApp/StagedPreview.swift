@@ -13,11 +13,14 @@ private final class StagedActions: NSObject {
 
 enum StagedPreview {
     static func display(directory: URL) throws {
+        let initializationStarted = ProcessInfo.processInfo.systemUptime
+        let initializationDate = Date().timeIntervalSince1970
         let diagnostics = ProcessInfo.processInfo.environment["PPT_CURSOR_TRACE_PREVIEW"] == "1"
         func trace(_ event: String) {
             if diagnostics { FileHandle.standardError.write(Data(("preview: " + event + "\n").utf8)) }
         }
         let baseline = try JSONDecoder().decode(SlideSnapshot.self, from: Data(contentsOf: directory.appendingPathComponent("baseline.json")))
+        let checkStarted = ProcessInfo.processInfo.systemUptime
         guard let artwork = NSImage(contentsOf: directory.appendingPathComponent("after.png")),
               let powerpoint = NSWorkspace.shared.frontmostApplication,
               powerpoint.bundleIdentifier?.lowercased() == "com.microsoft.powerpoint",
@@ -25,6 +28,7 @@ enum StagedPreview {
               try PowerPointBridge.capture() == baseline else {
             throw CocoaError(.userCancelled)
         }
+        let checkSeconds = ProcessInfo.processInfo.systemUptime - checkStarted
         let app = NSApplication.shared
         app.setActivationPolicy(.accessory)
         let aspect = baseline.width / baseline.height
@@ -196,6 +200,21 @@ enum StagedPreview {
             }
         }
         recordLayout(window: window.frame)
+        // Local durations only: no prompts, document paths or credentials. The
+        // endpoint is UI initialization/orderFront, not a physical display frame.
+        let metricsURL = directory.appendingPathComponent("metrics.json")
+        if let data = try? Data(contentsOf: metricsURL),
+           var metrics = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] {
+            metrics["nativeCheckSeconds"] = checkSeconds
+            metrics["nativeUISeconds"] = max(0, ProcessInfo.processInfo.systemUptime - initializationStarted - checkSeconds)
+            metrics["displayReadyAt"] = Date().timeIntervalSince1970
+            if let launched = metrics["previewLaunchRequestedAt"] as? Double {
+                metrics["previewStartupSeconds"] = max(0, initializationDate - launched)
+            }
+            if let updated = try? JSONSerialization.data(withJSONObject: metrics) {
+                try? updated.write(to: metricsURL, options: .atomic)
+            }
+        }
         let previewInfo = ["direct": direct]
         if let data = try? JSONSerialization.data(withJSONObject: previewInfo) {
             try? data.write(to: directory.appendingPathComponent("preview-info.json"), options: .atomic)
