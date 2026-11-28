@@ -13,6 +13,7 @@ python3 Scripts/test-staged-api.py
 python3 Scripts/test-text-edits.py
 python3 Scripts/test-shape-inserts.py
 python3 Scripts/test-instructions.py
+python3 Scripts/test-proposal-repair.py
 python3 Scripts/test-staged-history.py
 python3 Scripts/test-fast-preview.py
 python3 Scripts/test-render-workspace.py

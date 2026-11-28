@@ -67,7 +67,7 @@ open "dist/PPT Cursor.app"
 3. Start prediction and return to PowerPoint. Edit, release the mouse and review the suggestion.
 4. Accept, dismiss, or pause. Accepted changes lead to another suggestion without a fixed round limit.
 
-Transient errors and empty proposals retry with 15/30/60-second backoff; authorization errors require fixing the connection. An active session can make repeated billable model requests.
+A proposal failing model-output validation gets one immediate correction attempt before the normal 15/30/60-second backoff. Network/service faults, rate limits and empty proposals retain backoff; authorization errors require fixing the connection. An active session can make repeated billable model requests.
 
 ## Performance and verification
 

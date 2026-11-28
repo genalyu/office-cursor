@@ -6,7 +6,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-api_proposal = runpy.run_path(str(Path(__file__).with_name("stage-drawing.py")))["api_proposal"]
+staging = runpy.run_path(str(Path(__file__).with_name("stage-drawing.py")))
+api_proposal = staging["api_proposal"]
 
 
 class StagedAPITests(unittest.TestCase):
@@ -63,6 +64,17 @@ class StagedAPITests(unittest.TestCase):
             self.response.status = status
             with self.assertRaises(ValueError):
                 self.predict()
+
+    def test_only_model_content_is_classified_for_immediate_repair(self):
+        self.response.read.return_value = json.dumps({"status":"completed","output":[
+            {"content":[{"type":"output_text","text":"not a JSON proposal"}]}]})
+        with self.assertRaises(staging["InvalidProposalError"]):
+            self.predict()
+        for status,body in ((200,'not a service envelope'),(429,'{}'),(401,'{}')):
+            self.response.status=status;self.response.read.return_value=body
+            with self.assertRaises(ValueError) as caught:
+                self.predict()
+            self.assertNotIsInstance(caught.exception,staging["InvalidProposalError"])
 
 
 if __name__ == "__main__":

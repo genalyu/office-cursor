@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0 preview — build 51
+
+- Immediately retry one proposal that fails model-output validation, retaining the original request and immutable page context. Provide fixed, category-specific correction guidance rather than replaying untrusted response contents as instructions.
+- Keep service, authentication, rate-limit, renderer and filesystem failures on their existing recovery paths. A second invalid proposal returns to normal session backoff; stale pages and pause prevent repair from starting.
+- Validate DrawingML before native edit analysis, including malformed XML and incomplete shape headers. Invalid suggestions never become visible or write to PowerPoint.
+- Record repair count, failed-attempt time and total prediction time in the temporary metrics. Add tests for recovery, bounded retries, fault classification, stale/pause cancellation and destination preservation; reverify native arrow insertion and automatic continuation with the existing unlocked connection.
+
 ## 0.1.0 preview — build 50
 
 - Prepare the immutable before-page preview while the model responds, then reuse it when rendering the proposed result. The renderer keeps its private session profile, joins background work before another export and falls back to full rendering if preparation fails. Existing freshness and writeback checks remain intact.

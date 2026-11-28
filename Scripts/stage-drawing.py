@@ -113,6 +113,13 @@ class ModelServiceError(ValueError):
         self.retryable = retryable
 
 
+class InvalidProposalError(ValueError):
+    """A model-authored value failed local validation, not a service/renderer fault."""
+    def __init__(self, message, kind="schema"):
+        super().__init__(message)
+        self.kind = kind
+
+
 class UnsavedSlideError(ValueError):
     pass
 
@@ -273,39 +280,46 @@ def expand_transform(drawing, template):
     return shape.toxml()
 
 
-def stage(source, part, fragment, output, replace_id=None):
-    raw = fragment.read_bytes()
+def validate_drawing(raw, replace_id=None):
     if len(raw) > 200_000 or b"<!" in raw or b"<?" in raw:
-        raise ValueError("Expected a self-contained UTF-8 DrawingML fragment")
-    wrapper = f'<root xmlns:p="{P}" xmlns:a="{A}">{raw.decode("utf-8")}</root>'
-    root = minidom.parseString(wrapper).documentElement
+        raise InvalidProposalError("Expected a self-contained UTF-8 DrawingML fragment", "drawing")
+    try:
+        wrapper = f'<root xmlns:p="{P}" xmlns:a="{A}">{raw.decode("utf-8")}</root>'
+        root = minidom.parseString(wrapper).documentElement
+    except (UnicodeError, ExpatError):
+        raise InvalidProposalError("图形 XML 格式无效", "drawing") from None
     shapes = [node for node in root.childNodes if node.nodeType == Node.ELEMENT_NODE]
     if len(shapes) != 1 or shapes[0].namespaceURI != P or shapes[0].localName not in ("sp", "grpSp"):
-        raise ValueError("Expected one native shape or group")
+        raise InvalidProposalError("Expected one native shape or group", "drawing")
     shape = shapes[0]
     for node in [shape, *shape.getElementsByTagName("*")]:
         if node.namespaceURI not in (A, P) or node.localName in ("extLst", "hlinkClick", "hlinkHover"):
-            raise ValueError("Unsupported embedded content")
+            raise InvalidProposalError("Unsupported embedded content", "drawing")
         if any(attr.namespaceURI not in (None, XMLNS) for attr in node.attributes.values()):
-            raise ValueError("Shape must be self-contained")
+            raise InvalidProposalError("Shape must be self-contained", "drawing")
     members = [shape]
     if shape.localName == "grpSp":
         children = [node for node in shape.childNodes if node.nodeType == Node.ELEMENT_NODE]
         if replace_id is not None or any(node.namespaceURI != P or node.localName not in
                                          ("nvGrpSpPr", "grpSpPr", "sp") for node in children):
-            raise ValueError("Expected an inserted group of native shapes")
+            raise InvalidProposalError("Expected an inserted group of native shapes", "drawing")
         members += [node for node in children if node.localName == "sp"]
         if len(members) < 3:
-            raise ValueError("Expected at least two group members")
+            raise InvalidProposalError("Expected at least two group members", "drawing")
     for member in members:
         metadata, properties = ("nvGrpSpPr", "grpSpPr") if member.localName == "grpSp" else ("nvSpPr", "spPr")
         headers = [n for n in member.childNodes if (n.namespaceURI, n.localName) == (P, metadata)]
         if len(headers) != 1 or sum((n.namespaceURI, n.localName) == (P, "cNvPr") for n in headers[0].childNodes) != 1:
-            raise ValueError("Expected one native identity per shape")
+            raise InvalidProposalError("Expected one native identity per shape", "drawing")
         if sum((n.namespaceURI, n.localName) == (P, properties) for n in member.childNodes) != 1:
-            raise ValueError("Expected one native properties element per shape")
+            raise InvalidProposalError("Expected one native properties element per shape", "drawing")
     if len(shape.getElementsByTagNameNS(P, "cNvPr")) != len(members):
-        raise ValueError("Unexpected nested shape identity")
+        raise InvalidProposalError("Unexpected nested shape identity", "drawing")
+    return shape
+
+
+def stage(source, part, fragment, output, replace_id=None):
+    shape = validate_drawing(fragment.read_bytes(), replace_id)
     with tempfile.TemporaryDirectory(dir=output.parent) as directory:
         candidate = Path(directory) / "candidate.pptx"
         with ZipFile(source) as original, ZipFile(candidate, "w") as staged:
@@ -657,10 +671,10 @@ def stage_reference(source, selector, output, reference, box, slide, provenance=
     from PIL import Image, ImageOps
     if not isinstance(box, dict) or not all(type(box.get(k)) in (int, float) and math.isfinite(box[k])
                                            for k in ("x", "y", "width", "height")):
-        raise ValueError("素材位置无效")
+        raise InvalidProposalError("素材位置无效", "image")
     x, y, width, height = (box[k] for k in ("x", "y", "width", "height"))
     if not (0 < width <= slide["width"] * 4 and 0 < height <= slide["height"] * 4):
-        raise ValueError("素材尺寸超出范围")
+        raise InvalidProposalError("素材尺寸超出范围", "image")
     path, name = reference if isinstance(reference, tuple) else (reference, reference.name)
     with Image.open(path) as original:
         image = ImageOps.exif_transpose(original)
@@ -668,7 +682,7 @@ def stage_reference(source, selector, output, reference, box, slide, provenance=
         w, h = image.width * scale, image.height * scale
         x, y = x + (width - w) / 2, y + (height - h) / 2
         if not (x < slide["width"] and y < slide["height"] and x + w > 0 and y + h > 0):
-            raise ValueError("素材位于页面外")
+            raise InvalidProposalError("素材位于页面外", "image")
         data = io.BytesIO()
         image.convert("RGBA").save(data, format="PNG")
     relns = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
@@ -1036,7 +1050,7 @@ def api_proposal(settings, instructions, context, images, schema):
             if choice["finish_reason"] == "stop":
                 return json.loads(choice["message"]["content"])
         except (KeyError, IndexError, TypeError, ValueError):
-            raise ValueError("模型建议格式无效") from None
+            raise InvalidProposalError("模型建议格式无效") from None
     if isinstance(result, dict) and result.get("status") == "completed" and isinstance(result.get("output"), list):
         for item in result["output"]:
             if not isinstance(item, dict) or not isinstance(item.get("content"), list):
@@ -1046,12 +1060,51 @@ def api_proposal(settings, instructions, context, images, schema):
                     try:
                         return json.loads(part["text"])
                     except ValueError:
-                        raise ValueError("模型建议格式无效") from None
+                        raise InvalidProposalError("模型建议格式无效") from None
     raise ValueError("模型没有返回完整建议")
 
 
 def predict_preview(source, selector, history_file, output, references=(), dismissed=(), include_page=False, api=None,
                     check_current=None, invisible_proposal=None, user_instruction=None, overlap_render=False):
+    """Repair one invalid proposal immediately; service faults keep their normal backoff."""
+    started = time.monotonic()
+    repair_kind = None
+    failed_seconds = 0
+    output_preexisted = output.exists()
+    for attempt in range(2):
+        try:
+            result = _predict_preview_once(source, selector, history_file, output, references, dismissed,
+                include_page, api, check_current, invisible_proposal, user_instruction, overlap_render,
+                repair_kind=repair_kind)
+        except InvalidProposalError as error:
+            if attempt:
+                raise
+            if not output_preexisted and output.exists():
+                shutil.rmtree(output)
+            control = os.environ.get("PPT_CURSOR_CONTROL_DIRECTORY")
+            if control and (Path(control) / "stop").exists():
+                raise StalePrediction() from None
+            if check_current:
+                check_current()
+            if control and (Path(control) / "stop").exists():
+                raise StalePrediction() from None
+            repair_kind = error.kind
+            failed_seconds = time.monotonic() - started
+            phase("预测")
+            print("建议未通过格式校验，正在立即修正（1/1）…", flush=True)
+            continue
+        metrics_file = output / "metrics.json"
+        if not output_preexisted and metrics_file.exists():
+            metrics = json.loads(metrics_file.read_text())
+            metrics.update(repairAttempts=attempt, failedProposalSeconds=round(failed_seconds, 3),
+                           totalPredictionSeconds=round(time.monotonic() - started, 3))
+            metrics_file.write_text(json.dumps(metrics))
+        return result
+
+
+def _predict_preview_once(source, selector, history_file, output, references=(), dismissed=(), include_page=False, api=None,
+                          check_current=None, invisible_proposal=None, user_instruction=None, overlap_render=False,
+                          repair_kind=None):
     """Ask the selected model for one edit, then stage and render its result."""
     prediction_started = time.monotonic()
     history = json.loads(history_file.read_text())
@@ -1151,6 +1204,14 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
                   "Write summary as one short Simplified Chinese sentence, preferably within 50 characters. "
                   "Describe the visible change; omit XML, field names and coordinate lists unless the user requested them. "
                   "Return only schema-conformant JSON. Do not use tools.\n")
+        if repair_kind is not None:
+            guidance = {
+                "shape": "For shapeInsert use exactly its schema fields, supported kinds, six-digit RGB colors, four-number boxes and string text (empty string for unlabelled shapes). Use full DrawingML if the intended design needs unsupported styling; do not simplify the request to fit the compact form.",
+                "text": "For textEdit use a current replaceID and only that shape's textEditFields; use null for unchanged values and do not combine operations.",
+                "drawing": "Return one self-contained valid DrawingML shape/group with native identity and properties. Use the current shape IDs for replacements and preserve untouched formatting.",
+                "image": "Choose a referenceID from the current catalog and a finite, positive placement intersecting the slide. Search first when no suitable reference exists; do not invent IDs.",
+            }.get(repair_kind, "Return one schema-conformant JSON object, with drawing and summary strings, a valid replaceID or null, and one mutually exclusive operation.")
+            prompt += "\nThe previous response failed local validation and was not applied. Correct the format while preserving the original user intent. " + guidance + "\n"
         catalog, flags = reference_inputs(references, model_dir) if references else ([], [])
         page_image = None
         if include_page:
@@ -1199,13 +1260,17 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
                     raise ValueError("Codex 预测超时。") from None
                 if not result.is_file():
                     raise ValueError("模型没有返回建议。")
-                answer = json.loads(result.read_text())
+                try:
+                    answer = json.loads(result.read_text())
+                except (ValueError, UnicodeError):
+                    raise InvalidProposalError("模型建议格式无效") from None
             elapsed = time.monotonic() - started
             metrics["modelSeconds"].append(round(elapsed, 3))
             print(f"模型响应耗时 {elapsed:.1f} 秒", flush=True)
             return answer
 
-        print("正在根据当前页和最近编辑预测下一步…", flush=True)
+        print("正在修正未通过校验的建议（1/1）…" if repair_kind is not None
+              else "正在根据当前页和最近编辑预测下一步…", flush=True)
         prepared_baseline = None
         if overlap_render and not include_page:
             # Only the immutable local baseline is rendered speculatively. Join
@@ -1224,9 +1289,9 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
         query = proposal.get("imageSearch") if isinstance(proposal, dict) else None
         if query is not None:
             if proposal.get("shapeInsert") is not None:
-                raise ValueError("新增图形不能与素材搜索混用")
+                raise InvalidProposalError("新增图形不能与素材搜索混用")
             if not isinstance(query, str) or not 1 <= len(query.strip()) <= 160:
-                raise ValueError("模型素材搜索关键词无效")
+                raise InvalidProposalError("模型素材搜索关键词无效")
             phase("搜素材")
             print("正在联网搜索相关公开素材…", flush=True)
             search_started = time.monotonic()
@@ -1255,18 +1320,22 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
                            "If no image is suitable, propose an ordinary edit instead. Return null imageSearch; do not search again.\n",
                            json.dumps(model_context), flags)
             if isinstance(proposal, dict) and proposal.get("imageSearch") is not None:
-                raise ValueError("模型未完成素材选择")
+                raise InvalidProposalError("模型未完成素材选择")
         if check_current:
             check_current()
         if (not isinstance(proposal, dict) or not isinstance(proposal.get("drawing"), str)
                 or not isinstance(proposal.get("summary"), str) or "replaceID" not in proposal
                 or (proposal["replaceID"] is not None and type(proposal["replaceID"]) is not int)):
-            raise ValueError("模型建议格式无效。")
+            raise InvalidProposalError("模型建议格式无效。")
         metrics["proposalKind"] = ("image" if proposal.get("referenceID") is not None else
                                    "textEdit" if proposal.get("textEdit") is not None else
                                    "shapeInsert" if proposal.get("shapeInsert") is not None else "drawing")
-        proposal["drawing"] = (expand_shape_insert(proposal, states[-1]) if proposal.get("shapeInsert") is not None
-                               else expand_text_edit(proposal, shapes))
+        try:
+            proposal["drawing"] = (expand_shape_insert(proposal, states[-1]) if proposal.get("shapeInsert") is not None
+                                   else expand_text_edit(proposal, shapes))
+        except ValueError as error:
+            kind = "shape" if proposal.get("shapeInsert") is not None else "text"
+            raise InvalidProposalError(str(error), kind) from None
         if proposal.get("referenceID") is not None or proposal["drawing"].strip():
             phase("生成预览")
             print("正在生成画布预览…", flush=True)
@@ -1283,7 +1352,7 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
         if proposal.get("referenceID") is not None:
             matches = [ref for entry, ref in zip(catalog, references) if entry["id"] == proposal["referenceID"]]
             if len(matches) != 1 or proposal["drawing"].strip() or proposal["replaceID"] is not None:
-                raise ValueError("素材建议与当前素材列表不匹配")
+                raise InvalidProposalError("素材建议与当前素材列表不匹配")
             render_started = time.monotonic()
             if render_pair(baseline, selector, None, output, None, require_visible=True, baseline_image=page_image,
                            reference_picture=(matches[0], proposal.get("placement"), states[-1], web_sources.get(proposal["referenceID"]))):
@@ -1300,9 +1369,17 @@ def predict_preview(source, selector, history_file, output, references=(), dismi
         if not proposal["drawing"].strip():
             return proposal["summary"] if user_instruction is not None else "The previous response contained no visible edit."
         if proposal["replaceID"] is not None and not any(shape["replaceID"] == proposal["replaceID"] for shape in shapes):
-            raise ValueError("模型指定的替换对象不在当前页的可编辑图形中。")
+            raise InvalidProposalError("模型指定的替换对象不在当前页的可编辑图形中。")
         template = next((shape["drawing"] for shape in shapes if shape["replaceID"] == proposal["replaceID"]), None)
-        proposal["drawing"] = expand_transform(proposal["drawing"], template)
+        try:
+            proposal["drawing"] = expand_transform(proposal["drawing"], template)
+        except (ValueError, ExpatError):
+            raise InvalidProposalError("图形变换格式无效", "drawing") from None
+        try:
+            encoded_drawing = proposal["drawing"].encode("utf-8")
+        except UnicodeError:
+            raise InvalidProposalError("图形文字编码无效", "drawing") from None
+        validate_drawing(encoded_drawing, proposal["replaceID"])
         if template is not None:
             def shape_signature(xml):
                 wrapper = f'<root xmlns:p="{P}" xmlns:a="{A}">{xml}</root>'
