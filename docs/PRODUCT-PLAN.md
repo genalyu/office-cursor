@@ -17,7 +17,7 @@ The target is a dependable human–AI PowerPoint workflow with the installation,
 - [x] Control window provides readable progress, a current preview, accept/dismiss, pause/retry and recovery actions.
 - [x] Model setup, inaccessible credentials and dependencies have actionable feedback; key-free diagnostic UI verified in build 45, stale/write-failure recovery verified in build 46.
 - [ ] Cancellation, switching documents, stale responses and failures preserve user work.
-- [x] Regression checks and packaging pass locally and on CI through build 48; downloaded release checksum, signature and worker/bridge-source matches verified.
+- [x] Regression checks and packaging pass locally and on CI through build 49; downloaded release checksum, signature and worker/bridge-source matches verified.
 - [x] Current Apple Silicon preview download, prerequisites and troubleshooting. Intel builds and a broader compatibility matrix remain open.
 - [x] Bilingual README with concise value proposition, verified preview renders, workflow and installation; real native-window screenshots now show image review and accepted PowerPoint results.
 - [x] Short promotional video, longer demo replay and a 24-second native-screenshot walkthrough, with source provenance and explicit non-real-time labelling. Continuous native screen recording remains open.
