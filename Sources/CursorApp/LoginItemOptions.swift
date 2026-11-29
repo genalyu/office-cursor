@@ -1,0 +1,70 @@
+import AppKit
+import ServiceManagement
+
+final class LoginItemOptions: NSStackView {
+    private let toggle = NSButton(checkboxWithTitle: "登录 Mac 时启动 Office Cursor", target: nil, action: nil)
+    private let settings = NSButton(title: "打开登录项设置…", target: nil, action: nil)
+    private let detail = NSTextField(wrappingLabelWithString: "")
+    private let queue = DispatchQueue(label: "OfficeCursor.login-item", qos: .userInitiated)
+    private var busy = false
+
+    init() {
+        super.init(frame: .zero)
+        orientation = .vertical
+        alignment = .leading
+        spacing = 4
+        toggle.target = self
+        toggle.action = #selector(change)
+        toggle.isEnabled = false
+        settings.target = self
+        settings.action = #selector(openSettings)
+        settings.isHidden = true
+        detail.font = .systemFont(ofSize: 11)
+        detail.textColor = .secondaryLabelColor
+        detail.preferredMaxLayoutWidth = 480
+        detail.isHidden = true
+        addArrangedSubview(toggle)
+        addArrangedSubview(detail)
+        addArrangedSubview(settings)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    @objc private func openSettings() { SMAppService.openSystemSettingsLoginItems() }
+    @objc private func change() { refresh(desired: toggle.state == .on) }
+
+    func refresh(desired: Bool? = nil) {
+        guard !busy else { return }
+        busy = true
+        toggle.isEnabled = false
+        queue.async {
+            var failed = false
+            if let desired {
+                do { try LoginItemRegistration.setEnabled(desired) }
+                catch { failed = true }
+            }
+            let status = SMAppService.mainApp.status
+            let showError = failed
+            DispatchQueue.main.async { [weak self] in
+                self?.display(status, failed: showError)
+            }
+        }
+    }
+
+    private func display(_ status: SMAppService.Status, failed: Bool) {
+        busy = false
+        let pending = status == .requiresApproval
+        toggle.state = status == .enabled || pending ? .on : .off
+        toggle.isEnabled = true
+        if pending {
+            detail.stringValue = "等待 macOS 允许登录启动。"
+        } else if failed || status == .notFound {
+            detail.stringValue = "macOS 未能确认登录项。可在系统设置中查看或管理 Office Cursor。"
+        } else {
+            detail.stringValue = ""
+        }
+        detail.isHidden = detail.stringValue.isEmpty
+        settings.isHidden = detail.isHidden
+        (window as? SetupWindow)?.resizeForOptions()
+    }
+}

@@ -10,6 +10,7 @@ final class SetupWindow: NSWindow {
     let hostPicker = NSSegmentedControl(labels: ["PowerPoint", "Word"], trackingMode: .selectOne, target: nil, action: nil)
     private let editorButton = NSButton()
     private let optionsButton = NSButton()
+    private let loginItem = LoginItemOptions()
     private var optionsStack: NSStackView!
     private var contentStack: NSStackView!
     private var needsUnlock = false
@@ -103,7 +104,7 @@ final class SetupWindow: NSWindow {
         let diagnostics = NSButton(title: "环境检查…", target: owner, action: environmentCheck)
         wordDocumentButton.isHidden = true
         let options = NSStackView(views: [settings, diagnostics, assets, retryButton])
-        optionsStack = NSStackView(views: [options, includePage, tabOption])
+        optionsStack = NSStackView(views: [options, includePage, tabOption, loginItem])
         optionsStack.orientation = .vertical
         optionsStack.alignment = .leading
         optionsStack.spacing = 8
@@ -270,9 +271,19 @@ final class SetupWindow: NSWindow {
         connection.stringValue = model + (document.map { " · " + $0 } ?? (hostPicker.selectedSegment == 1 ? " · Word" : " · 等待本地 PPTX"))
     }
 
+    override func becomeKey() {
+        super.becomeKey()
+        if optionsStack?.isHidden == false { loginItem.refresh() }
+    }
+
+    func resizeForOptions() {
+        if !optionsStack.isHidden { fitContent() }
+    }
+
     @objc private func toggleOptions() {
         optionsStack.isHidden.toggle()
         optionsButton.state = optionsStack.isHidden ? .off : .on
+        if !optionsStack.isHidden { loginItem.refresh() }
         updateActions()
         fitContent()
     }
