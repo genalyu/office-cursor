@@ -48,7 +48,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.68](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.68/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.68)
+[Apple Silicon preview v0.1.0-preview.69](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.69/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.69)
 
 Unzip and open `Office Cursor.app`. To start it in the menu bar at login, enable the login option under More options. A paused PowerPoint session stays paused across app restarts. Open the desktop Word or PowerPoint app for the document you want to edit. Open More options (the sliders in the top right) to configure the model or check dependencies. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
