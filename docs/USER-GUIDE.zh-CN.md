@@ -107,6 +107,8 @@ Word 模式复用模型连接，支持 API 或已登录的 Codex CLI。模型收
 
 无需先上传图片。模型认为照片、插图等有助于当前页面时，会提出通用搜索关键词；应用搜索 Wikimedia Commons，下载最多 3 张公有领域／CC0 图片，再让模型选择图片与位置，生成可采纳的预览。用户上传的图片仍是额外参考，可与网络素材一起使用。
 
+如果常规结果里没有可用图片，Word 和 PowerPoint 会用同一关键词在 Commons 的公有领域和 CC0 素材中补查一次。候选图片仍需逐张通过来源、许可和图像解码检查。
+
 不需要额外搜索 API 密钥。预览提供「素材来源」链接，图片替代文字保留来源及许可信息。搜索不可用或没有合适图片时，继续尝试普通编辑建议。搜索会增加网络请求和一次模型调用；当前内置来源限于 Commons，无法保证每个主题都有合适图片。
 
 实现依据：[Commons 素材使用说明](https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia)、[MediaWiki 图片信息 API](https://www.mediawiki.org/wiki/API:Imageinfo)。

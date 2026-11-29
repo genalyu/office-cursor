@@ -132,3 +132,19 @@ With four paragraphs selected in another public copy, the final packaged bridge 
 An isolated packaged app opened the public PowerPoint fixture and started its worker. Pressing Pause in the control window ended that session. After relaunching with the same presentation still active and the historical “has started a session” flag still set, a window-server check found zero visible app windows and a process check found zero child processes. The controller stayed paused. Opening a public Word fixture selected Word while the window remained hidden. Reopening Office Cursor displayed the Word filename and an available Start button.
 
 In a disposable GitHub-hosted macOS session, a signed fixture exercised the same native login-item registration code as the app. macOS reported Not Found initially, Enabled after registration and Not Registered after removal. Repeating each operation also passed. The local GUI check confirmed that both editors expose the opt-in control under More options. Testing covered registration, removal and application relaunch. The Mac login session itself was not restarted.
+
+## Commons search coverage, build 70
+
+Compared the shared search helper from builds 69 and 70 with the same five queries, the packaged Python runtime, separate empty thumbnail caches and live Commons responses. Counts are successfully decoded images. Times cover search, download and normalization for one sample per query, excluding model and Office time.
+
+| Search terms | Build 69 | Build 70 | Build 70 seconds | Build 70 metadata requests |
+| --- | ---: | ---: | ---: | ---: |
+| electric vehicle charging station | 0 | 3 | 5.03 | 2 |
+| metro station | 0 | 3 | 5.30 | 2 |
+| bicycle repair | 0 | 3 | 7.44 | 2 |
+| coffee beans | 3 | 3 | 4.17 | 1 |
+| 咖啡豆 | 3 | 3 | 3.78 | 1 |
+
+Both coffee queries returned the same three ranked filenames on the two builds. Offline regressions cover unreadable first-page thumbnails, duplicate results across passes, malformed metadata, ineligible licenses, untrusted hosts and cancellation before the fallback. The structured index guides discovery. The per-file license check determines eligibility.
+
+In the packaged app, a Codex CLI session received a Chinese instruction to insert a charging-station photo after the first paragraph of the public Word fixture. With no uploaded picture, the preview displayed the Polish Aldi Nord charging station, its public-domain license and a source button. Acceptance displayed Writing and automatically started the next prediction, which was paused. The saved DOCX contained one embedded image with the reviewed Commons source in its alternative text and all four original paragraphs unchanged.

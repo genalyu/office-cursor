@@ -1,5 +1,9 @@
 # Changelog
 
+## Office Cursor preview — build 70
+
+- When the first Commons results yield no usable picture, Word and PowerPoint now search the public-domain and CC0 index once with the same keywords. Each candidate still needs a verified source, eligible license and decodable thumbnail. Successful searches skip this extra request.
+
 ## Office Cursor preview — build 69
 
 - Add optional launch at login for Word and PowerPoint under More options. The switch reads macOS login-item status and offers a System Settings link when approval is needed.

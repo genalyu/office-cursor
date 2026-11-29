@@ -109,7 +109,9 @@ def candidates(payload):
         if not isinstance(info, list) or not info or not isinstance(info[0], dict):
             continue
         info = info[0]
-        metadata = info.get("extmetadata", {})
+        metadata = info.get("extmetadata")
+        if not isinstance(metadata, dict):
+            continue
         def value(key):
             entry = metadata.get(key, {})
             return plain(entry.get("value", "")) if isinstance(entry, dict) else ""
@@ -144,34 +146,48 @@ def search_images(query, directory, check_current=None, *, limit=3, prefer_title
         check_current()
     params = {"action": "query", "format": "json", "formatversion": 2,
               "generator": "search", "gsrsearch": query.strip(), "gsrnamespace": 6,
-              "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|mime|extmetadata|sha1", "iiurlwidth": 1200}
+              "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|mime|extmetadata|sha1", "iiurlwidth": 1200,
+              "iiextmetadatafilter": "LicenseShortName|Artist|Credit"}
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     assets = []
     deadline = time.monotonic() + 35
 
-    def ranked_candidates():
+    def candidate_batches():
         # Title matching helps distinguish a photo of a subject from a photo
         # merely taken by that subject (e.g. a telescope). Fall back to full text.
         phrase = " ".join(re.findall(r"\w+", query))
-        searches = [f'intitle:"{phrase}" filetype:bitmap', query.strip()] if prefer_titles and phrase else [query.strip()]
+        title_terms = f'intitle:"{phrase}" filetype:bitmap' if prefer_titles and phrase else None
+        searches = [title_terms, query.strip()] if title_terms else [query.strip()]
+        # Commons' structured index can find eligible files outside the first
+        # general result page. Its statements guide discovery only; candidates()
+        # checks each file's current license and source independently.
+        restricted = query.strip() + " filetype:bitmap haswbstatement:P6216=Q19652|P275=Q6938433"
+        searches.append(restricted)
         seen = set()
         for terms in searches:
             if check_current:
                 check_current()
-            if len(assets) >= limit or time.monotonic() >= deadline:
+            if len(assets) >= limit or time.monotonic() >= deadline or (terms == restricted and assets):
                 return
             params["gsrsearch"] = terms
             payload = json.loads(fetch("https://commons.wikimedia.org/w/api.php?" + urlencode(params), 2_000_000))
             if not isinstance(payload, dict) or "error" in payload:
                 raise ValueError("素材搜索返回格式无效")
             items = candidates(payload)
-            if terms != query.strip():
+            if terms == title_terms:
                 items.sort(key=lambda item: not Path(item["title"]).stem.casefold().startswith(phrase.casefold()))
+            fresh = []
             for item in items:
                 if item["sourceURL"] not in seen:
                     seen.add(item["sourceURL"])
-                    yield item
+                    fresh.append(item)
+            remaining = iter(fresh)
+            while len(assets) < limit and time.monotonic() < deadline:
+                batch = list(islice(remaining, min(2, limit - len(assets))))
+                if not batch:
+                    break
+                yield batch
 
     def download(item):
         pixels = cached_pixels(item["cacheKey"])
@@ -184,15 +200,11 @@ def search_images(query, directory, check_current=None, *, limit=3, prefer_title
 
     # Commons metadata stays serial. Overlap at most two thumbnail reads while
     # decoding one image at a time, retaining search rank even on slow responses.
-    ranked = ranked_candidates()
     workers = ThreadPoolExecutor(max_workers=2) if limit > 1 else nullcontext()
     with workers as pool:
-        while len(assets) < limit and time.monotonic() < deadline:
+        for batch in candidate_batches():
             if check_current:
                 check_current()
-            batch = list(islice(ranked, min(2, limit - len(assets))))
-            if not batch or time.monotonic() >= deadline:
-                break
             downloads = pool.map(download, batch) if pool and len(batch) > 1 else map(download, batch)
             for item, (data, cached) in zip(batch, downloads):
                 if check_current:

@@ -8,6 +8,7 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+from urllib.parse import parse_qs, urlsplit
 from zipfile import ZipFile
 from PIL import Image
 import web_assets
@@ -111,6 +112,53 @@ class WebAssetTests(unittest.TestCase):
             assets = web_assets.search_images("solar", self.root)
             self.assertEqual([a["title"] for a in assets], ["0.png", "1.png", "3.png"])
             self.assertEqual([a["path"].name for a in assets], ["web-0.png", "web-1.png", "web-2.png"])
+
+    def test_fallback_checks_actual_license_and_pixels_after_empty_or_unreadable_results(self):
+        bad_pixels = page(image="https://upload.wikimedia.org/broken.png")
+        bad_pixels["imageinfo"][0]["descriptionurl"] += "_broken"
+        malformed = page()
+        malformed["imageinfo"][0]["extmetadata"] = None
+        restricted_pages = [bad_pixels, page("CC BY 4.0"), malformed,
+                            page(image="https://example.com/untrusted.png"), page("CC0")]
+        png = io.BytesIO()
+        Image.new("RGB", (12, 8), "green").save(png, "PNG")
+        for word in (False, True):
+            with self.subTest(word=word):
+                queries, downloads = [], []
+                def fetch(url, _limit):
+                    if "/w/api.php?" in url:
+                        params = parse_qs(urlsplit(url).query)
+                        self.assertEqual(params["iiextmetadatafilter"], ["LicenseShortName|Artist|Credit"])
+                        terms = params["gsrsearch"][0]
+                        queries.append(terms)
+                        if "haswbstatement:" in terms:
+                            pages = restricted_pages
+                        else:
+                            pages = [] if terms.startswith("intitle:") else [bad_pixels]
+                        return json.dumps({"query": {"pages": pages}}).encode()
+                    downloads.append(url)
+                    return b"broken" if url.endswith("broken.png") else png.getvalue()
+                with patch.object(web_assets, "fetch", side_effect=fetch):
+                    assets = web_assets.search_images("metro station", self.root,
+                                                      limit=1 if word else 3, prefer_titles=word)
+                self.assertEqual(len(queries), 3 if word else 2)
+                self.assertEqual(queries[-2], "metro station")
+                self.assertIn("haswbstatement:P6216=Q19652|P275=Q6938433", queries[-1])
+                self.assertEqual(downloads, ["https://upload.wikimedia.org/broken.png",
+                                             "https://upload.wikimedia.org/image.png"])
+                self.assertEqual([asset["license"] for asset in assets], ["CC0"])
+
+    def test_cancellation_before_fallback(self):
+        fetched = []
+        def fetch(url, _limit):
+            fetched.append(url)
+            return b'{"query":{"pages":[]}}'
+        def check_current():
+            if fetched:
+                raise InterruptedError()
+        with patch.object(web_assets, "fetch", side_effect=fetch), self.assertRaises(InterruptedError):
+            web_assets.search_images("metro station", self.root, check_current)
+        self.assertEqual(len(fetched), 1)
 
     def test_commons_thumbnail_host_and_source(self):
         thumb = "https://thumb.wikimedia.org/wikipedia/commons/thumb/example.png"
