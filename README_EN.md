@@ -44,7 +44,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.60](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.60/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.60)
+[Apple Silicon preview v0.1.0-preview.61](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.61/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.61)
 
 Unzip and open `Office Cursor.app`. Use Word mode with desktop Word, or PowerPoint mode with desktop PowerPoint, Python/Pillow and LibreOffice. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
@@ -96,7 +96,7 @@ Session profile reuse reduced warm full-preview time from **2.206–2.276 s to 1
 
 Build 50 prepares the before-page render while the model responds. One real text request reached display-ready in **5.11 s**, including 1.71 s model and 1.09 s result rendering; native acceptance and continuation passed. With a fixed simulated 2-second model, the controlled benchmark measured 4.23–4.66 s → 3.28–3.33 s with identical preview pixels and PPTX parts. [Reproduction and timing definitions](docs/PERFORMANCE.md).
 
-[Validation notes](docs/QA-2026-11-28.md) distinguish mocked regressions from live provider requests and actual PowerPoint writes. [Quality roadmap](docs/PRODUCT-PLAN.md).
+[Validation notes](docs/QA-2026-11-28.md) distinguish mocked regressions from live provider requests and actual PowerPoint writes. [Office Cursor roadmap](docs/OFFICE-CURSOR-PLAN.md).
 
 ## Privacy
 

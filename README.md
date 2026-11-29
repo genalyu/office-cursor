@@ -11,7 +11,7 @@
 
 <p align="center">
   简体中文 · <a href="README_EN.md">English</a><br />
-  <a href="https://genalyu.github.io/office-cursor/">在线演示</a> · <a href="#开始使用">开始使用</a> · <a href="docs/USER-GUIDE.zh-CN.md">使用指南</a> · <a href="docs/PRODUCT-PLAN.md">路线图</a> · <a href="CONTRIBUTING.md">参与贡献</a>
+  <a href="https://genalyu.github.io/office-cursor/">在线演示</a> · <a href="#开始使用">开始使用</a> · <a href="docs/USER-GUIDE.zh-CN.md">使用指南</a> · <a href="docs/OFFICE-CURSOR-PLAN.md">路线图</a> · <a href="CONTRIBUTING.md">参与贡献</a>
 </p>
 
 **Office Cursor 是用于 Microsoft Word 和 PowerPoint 的开源 macOS 编辑助手。** 在同一个窗口选择应用、提出要求、核对预览并采纳。
@@ -59,7 +59,7 @@
 
 ### 下载预览版
 
-[下载 v0.1.0-preview.60 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.60/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.60)
+[下载 v0.1.0-preview.61 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.61/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.61)
 
 解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint、Python 3 + Pillow 和 LibreOffice；模型连接在应用内配置。安装后可点「环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
 
@@ -131,4 +131,4 @@ open "dist/Office Cursor.app"
 python3 Scripts/test-fast-preview.py --benchmark
 ```
 
-[贡献指南](CONTRIBUTING.md) · [问题反馈](https://github.com/genalyu/office-cursor/issues/new/choose) · [路线图](docs/PRODUCT-PLAN.md) · [MIT License](LICENSE)
+[贡献指南](CONTRIBUTING.md) · [问题反馈](https://github.com/genalyu/office-cursor/issues/new/choose) · [路线图](docs/OFFICE-CURSOR-PLAN.md) · [MIT License](LICENSE)

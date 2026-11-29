@@ -20,17 +20,20 @@ The owner additionally requires a minimal interface with no redundant controls, 
 - UI interactions and activation feedback must remain immediate while native reads, authorization, rendering and inference happen off the main thread.
 - Measure idle CPU/wakeups/process count, activation-to-ready feedback and request-to-preview timing on both editors. Model/network time is not literally zero and must remain separately reported.
 
-## Required delivery gates
+## Available in the combined preview
 
-- [ ] Extract and verify shared transport, document identity and session lifecycle without PPT regressions.
-- [x] Word native capture, bounded context, stale rejection and guarded writeback on disposable public DOCX fixtures.
-- [ ] Word real-model rewrite, insertion, formatting and longer-document collaboration; preview, acceptance, dismissal, pause/resume and automatic continuation.
-- [ ] Continuous acceptance beyond three operations in both hosts; switch Word/PPT/documents without stale writes or lost user input.
-- [ ] Preserve PPT automatic web image search and support appropriate Word image insertion with provenance.
-- [ ] Shared Office Cursor control window, diagnostics, onboarding and shortcuts appropriate to each editor.
-- [ ] Minimal UI plus idle/activation resource and responsiveness measurements on both hosts.
-- [x] Single renamed repository and downloadable Office Cursor package; preserve existing settings and old project-link compatibility.
-- [ ] Full offline/CI plus real packaged-app tests; measure component and end-to-end latency separately.
-- [ ] Bilingual project pages, clear installation/support matrix, updated architecture/contribution docs, promotional/demo videos and real screenshots covering both editors.
+| Area | Verified behavior |
+| --- | --- |
+| Installation | One Office Cursor download for Word and PowerPoint, with the original bundle and Keychain identity for upgrades. |
+| Shared controls | One window for editor selection, model configuration, environment checks, preview, acceptance, dismissal and pause. |
+| Word | Rewrite a body paragraph, insert a paragraph before or after it, and change paragraph alignment. Five consecutive real-model acceptances and a 501-paragraph document have been exercised on public fixtures. [Word integration evidence](OFFICE-CURSOR-QA.md) |
+| PowerPoint | Preview edits in the lower-left corner, accept successive suggestions and search public images without supplying a reference. [PowerPoint integration evidence](QA-2026-11-28.md) |
+| Background operation | The idle controller uses editor activation notifications. Warm host-switch timings and a short idle sample are recorded with their measurement conditions. [Activation and idle measurements](OFFICE-CURSOR-QA.md#editor-activation-and-idle-behavior-build-59) |
+| Project page | Chinese and English setup instructions, an introduction, editor demos and native interface captures. [Demo gallery](https://genalyu.github.io/office-cursor/) |
 
-The first public combined preview with the Word document-binding fix is build 57. The remaining gates above track additional implementation and verification.
+## Open work
+
+- Extend image search and insertion to Word with a visible source and a preview of the insertion position.
+- Broaden testing across Office versions, cold startup and longer background sessions. Record editor activation latency separately from request-to-preview latency.
+- Expand Word formatting beyond paragraph alignment and validate additional document structures before enabling those edits.
+- Establish a Developer ID signing and notarization path for public distributions.
