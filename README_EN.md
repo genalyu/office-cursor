@@ -4,7 +4,7 @@
 
 **Office Cursor helps you edit in Microsoft Word and PowerPoint on macOS.** Choose your editor, describe the change, review the suggestion and accept it in your document.
 
-- **Word** can rewrite a selected paragraph or insert a new one before or after it. Review the text and its position, then accept the change directly in Word.
+- **Word** can rewrite a selected paragraph, insert another before or after it, or change its alignment. Review the proposed text, position or alignment, then accept the change directly in Word.
 - **PowerPoint** previews the next slide edit, accepts with Tab or a click, and searches for public images when a slide needs a photo.
 
 [Watch the Word editing demo](https://genalyu.github.io/office-cursor/?lang=en#word) · [Watch five PowerPoint edits](https://genalyu.github.io/office-cursor/?lang=en#demo)

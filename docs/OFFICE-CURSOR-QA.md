@@ -1,6 +1,6 @@
 # Office Cursor integration evidence
 
-This record belongs to the in-progress Office Cursor migration. The public PPT Cursor build 55 does not offer the Word interface yet.
+This record traces the combined Office Cursor application from its first native Word adapter through the published previews. Each section identifies the version or component tested.
 
 ## Shared foundation and Word native adapter — 2026-11-29
 
@@ -51,3 +51,9 @@ A separately signed build 60 app used the existing Codex CLI login on a fresh co
 A generated public DOCX contained 501 paragraphs, including numbered Latin and Chinese text and emoji. Word showed page 25 of 25 when the cursor moved to the final paragraph. One attempt encountered a switch to another public fixture and the scoped reader rejected the mismatched document. After returning to the intended public file, the production Word adapter and logged-in CLI generated the requested final-paragraph replacement. The test accepted only the exact requested proposal after a fresh native capture. Reading the saved DOCX confirmed all preceding 500 paragraphs in their original order and the exact new closing paragraph.
 
 The full local body was 72,021 UTF-8 bytes. The encoded Word context passed to the predictor was 2,635 bytes, excluding the static prompt and schema. In this single run native capture took 0.302 seconds, CLI prediction 10.099 seconds, the pre-acceptance freshness read 0.303 seconds and the verified native write 0.378 seconds. This longer-document test used the production APIs directly. The separate insertion test above exercised the actual review window.
+
+## Word paragraph alignment — build 61
+
+On a disposable copy of the public Word fixture, the production native bridge applied center, right, justified, distributed and left alignment in succession to one paragraph. After each acceptance the tester saved the file in Microsoft Word and inspected the DOCX. The paragraph alignment matched the request, every character retained its original bold or italic formatting (including Chinese and an emoji), and all neighboring paragraph texts and alignments matched the original. Replaying each prior proposal was rejected. This test used explicit proposals.
+
+A separate packaged UI run used the existing Codex CLI login and a fresh public Word fixture. Asking in Chinese to center the title produced a review labeled “左对齐 → 居中对齐” with the original title. Clicking Accept showed the writing state, then the next read and prediction started automatically. The session was paused. Independent native readback confirmed centered alignment and all four paragraph texts equal to the source. No new API key was entered.

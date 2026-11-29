@@ -1,7 +1,7 @@
 import Foundation
 
 public struct WordTextEdit: Codable, Equatable, Sendable {
-    public enum Operation: String, Codable, Sendable { case replaceText, insertBefore, insertAfter }
+    public enum Operation: String, Codable, Sendable { case replaceText, insertBefore, insertAfter, setAlignment }
     public let operation: Operation
     public let paragraphStart: Int
     public let before, after: String
@@ -27,11 +27,16 @@ public struct WordPrediction: Codable, Equatable, Sendable {
         for edit in edits {
             guard let candidates = targets[edit.paragraphStart], candidates.count == 1,
                   let paragraph = candidates.first, paragraph.text.hasSuffix("\r"),
-                  paragraph.text.dropLast() == edit.before,
+                  edit.operation == .setAlignment || paragraph.text.dropLast() == edit.before,
                   !edit.after.unicodeScalars.contains(where: {
                       ($0.value < 32 && $0.value != 9) || $0.value == 0x85 || $0.value == 0x2028 || $0.value == 0x2029
                   }), edit.after.utf16.count <= 12000 else { throw PredictionError.invalidSuggestion }
             switch edit.operation {
+            case .setAlignment:
+                guard let current = paragraph.alignment, current.rawValue == edit.before,
+                      let target = WordAlignment(rawValue: edit.after), target != current else {
+                    throw PredictionError.invalidSuggestion
+                }
             case .replaceText:
                 guard edit.before != edit.after else { throw PredictionError.invalidSuggestion }
             case .insertBefore, .insertAfter:

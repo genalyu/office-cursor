@@ -44,7 +44,7 @@ The target is a dependable human–AI PowerPoint workflow with the installation,
 
 ## Benchmark
 
-[CC Switch](https://github.com/farion1231/cc-switch) is a reference for product presentation, onboarding and maintenance completeness. PPT Cursor has a different scope and should make its own capabilities and limitations explicit. Stars are not an acceptance criterion.
+[CC Switch](https://github.com/farion1231/cc-switch) is a reference for product presentation, onboarding and maintenance completeness. Office Cursor has a different scope and should make its own capabilities and limitations explicit. Stars are not an acceptance criterion.
 
 ## Test discipline
 

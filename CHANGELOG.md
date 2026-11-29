@@ -1,5 +1,10 @@
 # Changelog
 
+## Office Cursor preview — build 61
+
+- Preview and apply left, center, right, justified or distributed alignment to one Word body paragraph. Office Cursor checks the original alignment again before accepting and verifies the result in Word.
+- Formatting changes preserve the text and character formatting. Existing text-only proposals remain supported.
+
 ## Office Cursor preview — build 60
 
 - Insert a new Word paragraph before or after a selected body paragraph. The review shows the anchor, the insertion side and the proposed text. Acceptance checks the native baseline and verifies the resulting document body.

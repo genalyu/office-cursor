@@ -4,6 +4,14 @@ function paragraphStyle(paragraph) {
     const value = paragraph.style();
     return typeof value === "string" && value !== "null" && value.length ? value : null;
 }
+const wordAlignments = {
+    left: "align paragraph left", center: "align paragraph center", right: "align paragraph right",
+    justified: "align paragraph justify", distributed: "align paragraph distribute"
+};
+function paragraphAlignment(paragraph) {
+    const native = String(paragraph.alignment());
+    return Object.keys(wordAlignments).find(key => wordAlignments[key] === native) || null;
+}
 function sameDocument(path, expected) {
     if (path === expected) return true;
     ObjC.import("Foundation");
@@ -34,7 +42,7 @@ function capture(expectedDocument) {
         if (value.length > 12000) throw Error("当前段落过长，请先拆分段落再生成建议。");
         const start = Number(text.startOfContent()), end = Number(text.endOfContent());
         if (body.slice(start, end) !== value) throw Error("WORD_STALE");
-        paragraphs.push({start, end, text: value, style: paragraphStyle(paragraph)});
+        paragraphs.push({start, end, text: value, style: paragraphStyle(paragraph), alignment: paragraphAlignment(paragraph)});
     }
     const first = paragraphs[0], last = paragraphs[paragraphs.length - 1];
     if (!first || !last) return null;
@@ -52,7 +60,8 @@ function sameBaseline(a, b) {
         a.selectionStart !== b.selectionStart || a.selectionEnd !== b.selectionEnd ||
         a.trackRevisions !== b.trackRevisions || a.protection !== b.protection) return false;
     const paragraphs = value => value.paragraphs.map(p => [p.start, p.end, p.text, p.style || null]);
-    return JSON.stringify(paragraphs(a)) === JSON.stringify(paragraphs(b));
+    return JSON.stringify(paragraphs(a)) === JSON.stringify(paragraphs(b)) &&
+        b.paragraphs.every((p, i) => p.alignment == null || p.alignment === a.paragraphs[i].alignment);
 }
 
 function mutationRange(operation, edit, paragraph) {
@@ -83,18 +92,33 @@ function apply(request) {
     if (!request.proposal || request.proposal.edits.length !== 1) throw Error("WORD_UNSUPPORTED");
     const edit = request.proposal.edits[0];
     const operation = edit.operation === undefined ? "replaceText" : edit.operation;
-    if (!["replaceText", "insertBefore", "insertAfter"].includes(operation)) throw Error("WORD_UNSUPPORTED");
+    if (!["replaceText", "insertBefore", "insertAfter", "setAlignment"].includes(operation)) throw Error("WORD_UNSUPPORTED");
     const matches = current.paragraphs.filter(p => p.start === edit.paragraphStart);
     if (matches.length !== 1) throw Error("WORD_STALE");
     const paragraph = matches[0];
-    if (!paragraph.text.endsWith("\r") || paragraph.text.slice(0, -1) !== edit.before ||
-        typeof edit.after !== "string" || edit.after.length > 12000 || /[\u0000-\u0008\u000a-\u001f\u0085\u2028\u2029]/.test(edit.after) ||
-        (operation === "replaceText" ? edit.before === edit.after : !edit.after.trim()) || current.body.slice(paragraph.start, paragraph.end) !== paragraph.text) throw Error("WORD_UNSUPPORTED");
+    if (!paragraph.text.endsWith("\r") || current.body.slice(paragraph.start, paragraph.end) !== paragraph.text) throw Error("WORD_STALE");
     const word = Application("com.microsoft.Word");
     const doc = word.documents.byName(String(word.activeDocument.name()));
     if (String(doc.posixFullName()) !== baseline.document) throw Error("WORD_STALE");
     const original = word.createRange(doc, {start: paragraph.start, end: paragraph.end});
     if (original.tables.length || original.fields.length || original.inlineShapes.length) throw Error("WORD_UNSUPPORTED");
+    if (operation === "setAlignment") {
+        if (paragraph.alignment !== edit.before || !Object.prototype.hasOwnProperty.call(wordAlignments, edit.before) ||
+            !Object.prototype.hasOwnProperty.call(wordAlignments, edit.after) || edit.before === edit.after) throw Error("WORD_UNSUPPORTED");
+        // A collapsed range identifies exactly one paragraph, including an empty final paragraph.
+        const target = word.createRange(doc, {start: paragraph.start, end: paragraph.start}).paragraphs[0];
+        if (!sameBaseline(capture(baseline.document), baseline) || paragraphAlignment(target) !== edit.before) throw Error("WORD_STALE");
+        target.alignment = wordAlignments[edit.after];
+        const expected = Object.assign({}, current, {paragraphs: current.paragraphs.map(p =>
+            p.start === paragraph.start ? Object.assign({}, p, {alignment: edit.after}) : p)});
+        let result;
+        try { result = capture(baseline.document); } catch (_) { throw Error("WORD_WRITE_UNCONFIRMED"); }
+        if (!sameBaseline(result, expected)) throw Error("WORD_WRITE_UNCONFIRMED");
+        return result;
+    }
+    if (paragraph.text.slice(0, -1) !== edit.before ||
+        typeof edit.after !== "string" || edit.after.length > 12000 || /[\u0000-\u0008\u000a-\u001f\u0085\u2028\u2029]/.test(edit.after) ||
+        (operation === "replaceText" ? edit.before === edit.after : !edit.after.trim())) throw Error("WORD_UNSUPPORTED");
     const {start, end, replacement} = mutationRange(operation, edit, paragraph);
     const target = word.createRange(doc, {start, end});
     if (textValue(target.content()) !== current.body.slice(start, end) ||

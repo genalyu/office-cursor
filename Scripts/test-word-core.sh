@@ -44,6 +44,21 @@ for op in ["insertBefore", "insertAfter"] {
         do { _ = try WordPrediction.read(Data(invalid.utf8), for: baseline); fatalError("Accepted invalid insertion") } catch { }
     }
 }
+let alignedRaw = raw.replacingOccurrences(of: #""style":null"#, with: #""style":null,"alignment":"left""#)
+let aligned = try JSONDecoder().decode(WordSnapshot.self, from: Data(alignedRaw.utf8))
+let fmt = #"{"summary":"Center","edits":[{"operation":"setAlignment","paragraphStart":10,"before":"left","after":"center"}]}"#
+for target in ["center", "right", "justified", "distributed"] {
+    let value = fmt.replacingOccurrences(of: "center", with: target)
+    let accepted = try WordPrediction.read(Data(value.utf8), for: aligned, requireOperation: true)
+    precondition(accepted.edits[0].operation == .setAlignment)
+}
+for invalid in [fmt.replacingOccurrences(of: "center", with: "left"),
+                fmt.replacingOccurrences(of: "center", with: "random"),
+                fmt.replacingOccurrences(of: "left", with: "right"),
+                fmt.replacingOccurrences(of: "Start\":10", with: "Start\":11")] {
+    do { _ = try WordPrediction.read(Data(invalid.utf8), for: aligned); fatalError("Accepted invalid alignment") } catch { }
+}
+do { _ = try WordPrediction.read(Data(fmt.utf8), for: baseline); fatalError("Unknown format baseline") } catch { }
 precondition(prediction.edits[0].operation == .replaceText)
 precondition(OfficeHost(documentURL: URL(fileURLWithPath: "/tmp/a.DOCX")) == .word)
 precondition(OfficeHost(documentURL: URL(fileURLWithPath: "/tmp/a.pptx")) == .powerPoint)

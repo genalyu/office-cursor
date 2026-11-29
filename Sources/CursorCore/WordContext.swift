@@ -1,9 +1,14 @@
 import Foundation
 
+public enum WordAlignment: String, Codable, Sendable {
+    case left, center, right, justified, distributed
+}
+
 public struct WordParagraph: Codable, Equatable, Sendable {
     public let start, end: Int
     public let text: String
     public let style: String?
+    public let alignment: WordAlignment?
 }
 
 /// Full body text stays local for freshness checks; only the bounded context is sent.

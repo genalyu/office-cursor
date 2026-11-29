@@ -172,14 +172,31 @@ final class SetupWindow: NSWindow {
         clearPreview()
     }
 
-    func showWordPreview(_ edit: WordTextEdit, summary: String) {
+    func showWordPreview(_ edit: WordTextEdit, paragraph: WordParagraph, summary: String) {
         previewImage.isHidden = true
         wordScroll.isHidden = false
+        let content: NSAttributedString
+        let textAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.labelColor]
         switch edit.operation {
-        case .replaceText: wordPreview.string = "原文\n" + edit.before + "\n\n建议\n" + edit.after
-        case .insertBefore: wordPreview.string = "在此之前新增\n" + edit.after + "\n\n定位段落\n" + edit.before
-        case .insertAfter: wordPreview.string = "定位段落\n" + edit.before + "\n\n在此之后新增\n" + edit.after
+        case .setAlignment:
+            guard let from = paragraph.alignment, let to = WordAlignment(rawValue: edit.after) else { return }
+            let detail = to == .distributed ? "（字间距以 Word 排版为准）" : ""
+            let preview = NSMutableAttributedString(string: from.label + " → " + to.label + detail + "\n\n",
+                                                    attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
+            let style = NSMutableParagraphStyle()
+            style.alignment = to.previewAlignment
+            preview.append(NSAttributedString(string: String(paragraph.text.dropLast()), attributes: [
+                .paragraphStyle: style, .font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.labelColor
+            ]))
+            content = preview
+        case .replaceText:
+            content = NSAttributedString(string: "原文\n" + edit.before + "\n\n建议\n" + edit.after, attributes: textAttributes)
+        case .insertBefore:
+            content = NSAttributedString(string: "在此之前新增\n" + edit.after + "\n\n定位段落\n" + edit.before, attributes: textAttributes)
+        case .insertAfter:
+            content = NSAttributedString(string: "定位段落\n" + edit.before + "\n\n在此之后新增\n" + edit.after, attributes: textAttributes)
         }
+        wordPreview.textStorage?.setAttributedString(content)
         wordPreview.scrollRangeToVisible(NSRange(location: 0, length: 0))
         previewSummary.stringValue = summary
         sourceButton.isHidden = true
@@ -261,4 +278,25 @@ final class SetupWindow: NSWindow {
     }
 
     func update(_ value: String) { state.stringValue = value }
+}
+
+private extension WordAlignment {
+    var label: String {
+        switch self {
+        case .left: return "左对齐"
+        case .center: return "居中对齐"
+        case .right: return "右对齐"
+        case .justified: return "两端对齐"
+        case .distributed: return "分散对齐"
+        }
+    }
+
+    var previewAlignment: NSTextAlignment {
+        switch self {
+        case .left: return .left
+        case .center: return .center
+        case .right: return .right
+        case .justified, .distributed: return .justified
+        }
+    }
 }

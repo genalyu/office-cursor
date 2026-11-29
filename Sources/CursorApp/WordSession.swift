@@ -6,7 +6,7 @@ import MacIntegration
 final class WordSession {
     enum Event {
         case phase(SessionPhase, String)
-        case preview(String, WordTextEdit, String)
+        case preview(String, WordParagraph, WordTextEdit, String)
         case accepted(String)
         case finishedWrite
     }
@@ -71,9 +71,9 @@ final class WordSession {
                 self.run = nil
                 switch result {
                 case .success(let (state, prediction)):
-                    if let edit = prediction.edits.first {
+                    if let edit = prediction.edits.first, let paragraph = state.paragraphs.first(where: { $0.start == edit.paragraphStart }) {
                         self.pending = (state, prediction)
-                        self.notify(.preview(URL(fileURLWithPath: state.document).lastPathComponent, edit, prediction.summary))
+                        self.notify(.preview(URL(fileURLWithPath: state.document).lastPathComponent, paragraph, edit, prediction.summary))
                     } else {
                         self.active = false
                         self.notify(.phase(.ready, prediction.summary))
