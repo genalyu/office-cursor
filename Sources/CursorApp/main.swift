@@ -15,7 +15,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     }, configureModel: { [weak self] in self?.chooseModel() })
     @objc private func openEnvironment() { environmentWindow.show() }
     private var host: OfficeHost = .powerPoint
-    private var wordDocument: String?
+    private var wordDocument: URL?
+    private var wordBinding = UUID()
     private lazy var wordSession = WordSession { [weak self] event in
         guard let self, self.host == .word else { return }
         switch event {
@@ -23,7 +24,6 @@ final class Controller: NSObject, NSApplicationDelegate {
             self.setPhase(phase)
             self.message(detail)
         case .preview(let document, let edit, let summary):
-            self.wordDocument = document
             self.setPhase(.preview)
             self.message(document + " · 请核对修改")
             self.setup.showWordPreview(before: edit.before, after: edit.after, summary: summary)
@@ -58,18 +58,46 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private func showHost(_ target: OfficeHost) {
         host = target
+        wordBinding = UUID()
         wordDocument = nil
         setup.setWordMode(target == .word)
         setPhase(.paused)
         message(target == .word ? "选择正文段落，然后生成建议。" : "打开本地 PPTX 后开始预测。")
         updateSessionControls()
+        if target == .word { bindWordDocument() }
+    }
+
+    private func bindWordDocument() {
+        guard !wordSession.writing else { return }
+        wordSession.stop()
+        let token = UUID()
+        wordBinding = token
+        wordDocument = nil
+        updateSessionControls()
+        setPhase(.read)
+        message("正在确认 Word 文稿名称…")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let url = try? WordBridge.currentDocumentURL()
+            DispatchQueue.main.async {
+                guard self.host == .word, self.wordBinding == token else { return }
+                self.wordDocument = url
+                self.setPhase(.paused)
+                self.message(url == nil ? "在 Word 打开 DOCX 后，点击「选择当前文稿」。" : "请核对文稿名称，选择正文段落后生成建议。")
+                self.updateSessionControls()
+            }
+        }
+    }
+
+    @objc private func selectWordDocument() {
+        if host == .word { bindWordDocument() }
     }
 
     private func generateWord(_ instruction: String) {
         guard !wordSession.writing, !connectingModel, modelLookup == nil else { return }
-        if let api { wordSession.start(WordAPIPredictor(settings: api), instruction: instruction) }
+        guard let wordDocument else { bindWordDocument(); return }
+        if let api { wordSession.start(WordAPIPredictor(settings: api), document: wordDocument, instruction: instruction) }
         else if !ModelSettings.hasSavedConnection, let cli = CodexInstallation.executable() {
-            wordSession.start(WordAPIPredictor(executable: cli), instruction: instruction)
+            wordSession.start(WordAPIPredictor(executable: cli), document: wordDocument, instruction: instruction)
         } else { setPhase(.error); message("请在模型连接中配置或解锁现有连接。") }
     }
 
@@ -117,6 +145,8 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var dragMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setup.wordDocumentButton.target = self
+        setup.wordDocumentButton.action = #selector(selectWordDocument)
         setup.hostPicker.target = self
         setup.hostPicker.action = #selector(selectHost)
         let mainMenu = NSMenu()
@@ -261,7 +291,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func chooseNativeDocument() {
-        guard host == .powerPoint else { message("请在 Word 中打开目标文稿并选择段落。"); return }
+        guard host == .powerPoint else { bindWordDocument(); return }
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         documentLookup = nil
         guard nativeProcess == nil else { message("请先停止当前开放式预测"); return }
@@ -457,7 +487,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func updateSessionControls() {
         let active = (host == .word && wordSession.active) || nativeProcess != nil || awaitingDocument || documentLookup != nil || monitoring
         toggle.title = active ? "暂停预测" : "开始预测"
-        setup.setRunning(active, canRetry: host == .word || nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? "模型密钥待授权" : "Codex CLI"), document: host == .word ? wordDocument : nativeDocument?.lastPathComponent)
+        setup.setRunning(active, canRetry: host == .word || nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? "模型密钥待授权" : "Codex CLI"), document: host == .word ? wordDocument?.lastPathComponent : nativeDocument?.lastPathComponent)
         setup.setConnecting(connectingModel)
         setup.setStopping(stoppingNativeSession)
         toggle.isEnabled = !stoppingNativeSession

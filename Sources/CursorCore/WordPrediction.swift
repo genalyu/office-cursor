@@ -44,8 +44,8 @@ public struct WordAPIPredictor {
     public init(settings: APISettings, session: URLSession = .shared) {
         provider = .api(StructuredModelClient(settings: settings, session: session))
     }
-    public func predict(_ context: WordContext, run: PredictionRun = PredictionRun()) throws -> WordPrediction {
-        guard context.current.protection == "no document protection", !context.current.trackRevisions,
+    public func predict(_ context: WordContext, document: URL, run: PredictionRun = PredictionRun()) throws -> WordPrediction {
+        guard context.current.belongs(to: document), context.current.protection == "no document protection", !context.current.trackRevisions,
               !context.current.paragraphs.isEmpty, context.current.paragraphs.count <= 8 else {
             throw PredictionError.invalidSuggestion
         }

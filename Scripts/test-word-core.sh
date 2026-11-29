@@ -10,6 +10,8 @@ import Foundation
 import CursorCore
 let raw = #"{"document":"/private/never-send.docx","body":"PRIVATE_FULL_BODY","selectionStart":10,"selectionEnd":10,"paragraphs":[{"start":10,"end":20,"text":"We helps.\r","style":null}],"contextBefore":"Earlier paragraph.","contextAfter":"Later paragraph.","trackRevisions":false,"protection":"no document protection"}"#
 let baseline = try JSONDecoder().decode(WordSnapshot.self, from: Data(raw.utf8))
+precondition(baseline.belongs(to: URL(fileURLWithPath: "/private/never-send.docx")))
+precondition(!baseline.belongs(to: URL(fileURLWithPath: "/different/never-send.docx")))
 let context = WordContext(current: baseline, instruction: "Fix grammar", recentlyDismissed: ["Unnecessary title"])
 let encoded = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
 precondition(!encoded.contains("PRIVATE_FULL_BODY") && !encoded.contains("never-send") && encoded.contains("Earlier paragraph"))
@@ -69,11 +71,17 @@ config.protocolClasses = [Mock.self]
 let session = URLSession(configuration: config)
 for endpoint in [APISettings.openAIBase, "https://dashscope.aliyuncs.com/compatible-mode/v1"] {
     let model = WordAPIPredictor(settings: APISettings(model: "qwen4-max", key: "test-only", baseURL: endpoint), session: session)
-    let proposed = try model.predict(context)
+    let callsBeforeSwitch = Mock.calls
+    do {
+        _ = try model.predict(context, document: URL(fileURLWithPath: "/different/never-send.docx"))
+        fatalError("Sent a different document's text")
+    } catch PredictionError.invalidSuggestion { }
+    precondition(Mock.calls == callsBeforeSwitch)
+    let proposed = try model.predict(context, document: URL(fileURLWithPath: baseline.document))
     precondition(proposed == prediction)
     let cancellation = PredictionRun(); cancellation.cancel()
     let before = Mock.calls
-    do { _ = try model.predict(context, run: cancellation); fatalError("Started cancelled request") } catch { }
+    do { _ = try model.predict(context, document: URL(fileURLWithPath: baseline.document), run: cancellation); fatalError("Started cancelled request") } catch { }
     precondition(Mock.calls == before)
 }
 print("Word context privacy, host scope, strict edit validation, shared provider transport and cancellation passed")

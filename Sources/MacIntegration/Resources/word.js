@@ -31,6 +31,7 @@ function capture() {
     const contextBefore = textValue(word.createRange(doc, {start: Math.max(0, first.start - 2000), end: first.start}).content());
     const bodyEnd = Number(doc.textObject.endOfContent());
     const contextAfter = textValue(word.createRange(doc, {start: last.end, end: Math.min(bodyEnd, last.end + 2000)}).content());
+    if (String(word.activeDocument.posixFullName()) !== document) throw Error("WORD_STALE");
     return {document, body, selectionStart, selectionEnd, paragraphs, contextBefore, contextAfter,
         trackRevisions: Boolean(doc.trackRevisions()), protection: String(doc.protectionType())};
 }
@@ -79,6 +80,12 @@ function apply(request) {
     return result;
 }
 function run(argv) {
+    if (argv.length === 1 && argv[0] === "document") {
+        const app = Application("com.microsoft.Word");
+        if (!app.running() || !app.documents.length) return "null";
+        const path = String(app.activeDocument.posixFullName());
+        return JSON.stringify(path.startsWith("/") && path.toLowerCase().endsWith(".docx") ? path : null);
+    }
     if (!argv.length) return JSON.stringify(capture());
     if (argv.length !== 2 || argv[0] !== "apply") throw Error("Unsupported Word adapter operation");
     ObjC.import("Foundation");

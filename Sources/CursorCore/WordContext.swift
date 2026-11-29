@@ -9,6 +9,10 @@ public struct WordParagraph: Codable, Equatable, Sendable {
 /// Full body text stays local for freshness checks; only the bounded context is sent.
 public struct WordSnapshot: Codable, Equatable, Sendable {
     public let document: String
+    public func belongs(to target: URL) -> Bool {
+        guard let identity = OfficeDocument(url: target), identity.host == .word else { return false }
+        return OfficeDocument(url: URL(fileURLWithPath: document)) == identity
+    }
     public let body: String
     public let selectionStart, selectionEnd: Int
     public let paragraphs: [WordParagraph]

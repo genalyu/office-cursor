@@ -5,6 +5,7 @@ private final class SetupContentView: NSView {
 }
 
 final class SetupWindow: NSWindow {
+    let wordDocumentButton = NSButton(title: "选择当前文稿", target: nil, action: nil)
     let hostPicker = NSSegmentedControl(labels: ["PowerPoint", "Word"], trackingMode: .selectOne, target: nil, action: nil)
     private let editorButton = NSButton()
     private let help = NSTextField(wrappingLabelWithString: "")
@@ -86,7 +87,8 @@ final class SetupWindow: NSWindow {
         privacy.font = .systemFont(ofSize: 11)
         privacy.textColor = .secondaryLabelColor
         let diagnostics = NSButton(title: "环境检查…", target: owner, action: environmentCheck)
-        let options = NSStackView(views: [assets, settings, diagnostics])
+        wordDocumentButton.isHidden = true
+        let options = NSStackView(views: [assets, wordDocumentButton, settings, diagnostics])
         state.textColor = .secondaryLabelColor
         state.font = .systemFont(ofSize: 12)
         phaseLabel.font = .monospacedDigitSystemFont(ofSize: 18, weight: .semibold)
@@ -159,6 +161,7 @@ final class SetupWindow: NSWindow {
 
     func setWordMode(_ word: Bool) {
         hostPicker.selectedSegment = word ? 1 : 0
+        wordDocumentButton.isHidden = !word
         editorButton.title = word ? "返回 Word" : "返回 PowerPoint"
         help.stringValue = word ? "在 Word 正文中选择要修改的段落。" : "打开本地 PPTX，开始后切回 PowerPoint。"
         requestHint.stringValue = word ? "⌘↩ 生成 · ↩ 换行" : "⌘↩ 生成 · ↩ 换行\n只针对当前页；留空时自动预测。"

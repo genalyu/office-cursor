@@ -16,6 +16,7 @@ final class WordSession {
     private var run: PredictionRun?
     private var pending: (WordSnapshot, WordPrediction)?
     private var model: WordAPIPredictor?
+    private var document: URL?
     private var instruction = ""
     private var dismissed: [String] = []
     private(set) var writing = false
@@ -36,16 +37,17 @@ final class WordSession {
         notify(.phase(.paused, "已暂停"))
     }
 
-    func start(_ model: WordAPIPredictor, instruction: String) {
+    func start(_ model: WordAPIPredictor, document: URL, instruction: String) {
         guard !writing else { return }
         stop()
+        self.document = document
         self.model = model
         self.instruction = instruction
         generate(expected: nil)
     }
 
     private func generate(expected: WordSnapshot?) {
-        guard let model else { return }
+        guard let model, let document else { return }
         let generation = UUID(), run = PredictionRun()
         token = generation
         self.run = run
@@ -54,12 +56,14 @@ final class WordSession {
         notify(.phase(.read, "正在读取 Word 当前段落…"))
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { () throws -> (WordSnapshot, WordPrediction) in
+                guard try WordBridge.currentDocumentURL() == document else { throw Failure.documentChanged }
                 guard let state = try WordBridge.capture() else { throw Failure.openDocument }
+                guard state.belongs(to: document) else { throw Failure.documentChanged }
                 if let expected, expected != state { throw Failure.changed }
                 DispatchQueue.main.async {
                     if self.token == generation { self.notify(.phase(.predict, "正在为当前段落生成建议…")) }
                 }
-                let prediction = try model.predict(WordContext(current: state, instruction: instruction, recentlyDismissed: dismissed), run: run)
+                let prediction = try model.predict(WordContext(current: state, instruction: instruction, recentlyDismissed: dismissed), document: document, run: run)
                 guard try WordBridge.capture() == state else { throw Failure.changed }
                 return (state, prediction)
             }
@@ -118,10 +122,11 @@ final class WordSession {
     }
 
     private enum Failure: LocalizedError {
-        case openDocument, changed
+        case openDocument, changed, documentChanged
         var errorDescription: String? {
             switch self {
             case .openDocument: return "请在 Word 中打开本地 DOCX，并将光标放在正文中。"
+            case .documentChanged: return "Word 当前文稿已切换。请核对文件，再点击「选择当前文稿」。"
             case .changed: return "文稿或选区已变化，请在目标段落重新生成。"
             }
         }
