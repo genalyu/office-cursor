@@ -4,7 +4,7 @@
 
 **Office Cursor helps you edit in Microsoft Word and PowerPoint on macOS.** Choose your editor, describe the change, review the suggestion and accept it in your document.
 
-- **Word** reviews selected body paragraphs and displays the original and proposed text. Accept a change to continue working on the paragraph.
+- **Word** can rewrite a selected paragraph or insert a new one before or after it. Review the text and its position, then accept the change directly in Word.
 - **PowerPoint** previews the next slide edit, accepts with Tab or a click, and searches for public images when a slide needs a photo.
 
 [Watch the Word editing demo](https://genalyu.github.io/office-cursor/?lang=en#word) · [Watch five PowerPoint edits](https://genalyu.github.io/office-cursor/?lang=en#demo)
@@ -44,7 +44,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.59](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.59/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.59)
+[Apple Silicon preview v0.1.0-preview.60](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.60/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.60)
 
 Unzip and open `Office Cursor.app`. Use Word mode with desktop Word, or PowerPoint mode with desktop PowerPoint, Python/Pillow and LibreOffice. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 

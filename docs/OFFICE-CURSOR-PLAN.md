@@ -23,7 +23,7 @@ The owner additionally requires a minimal interface with no redundant controls, 
 ## Required delivery gates
 
 - [ ] Extract and verify shared transport, document identity and session lifecycle without PPT regressions.
-- [ ] Word native capture, bounded context, stale rejection and guarded writeback on disposable public DOCX fixtures.
+- [x] Word native capture, bounded context, stale rejection and guarded writeback on disposable public DOCX fixtures.
 - [ ] Word real-model rewrite, insertion, formatting and longer-document collaboration; preview, acceptance, dismissal, pause/resume and automatic continuation.
 - [ ] Continuous acceptance beyond three operations in both hosts; switch Word/PPT/documents without stale writes or lost user input.
 - [ ] Preserve PPT automatic web image search and support appropriate Word image insertion with provenance.
