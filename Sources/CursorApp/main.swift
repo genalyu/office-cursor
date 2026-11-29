@@ -1026,6 +1026,11 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--show-staged-
     exit(0)
 }
 
+// Internal bootstrap exits/execs before creating a controller or reading credentials.
+if CommandLine.arguments.dropFirst().first == "--launch-native-worker" {
+    NativeSessionLauncher.launchWorker(arguments: Array(CommandLine.arguments.dropFirst(2)))
+}
+
 // Runs through the packaged resource path and native automation bridge without logging slide content.
 if CommandLine.arguments.dropFirst().elementsEqual(["--check-canvas"]) {
     guard let ppt = NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.Powerpoint").first,

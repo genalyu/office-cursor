@@ -1,5 +1,12 @@
 import Foundation
 
+private final class BootstrapCancellation {
+    private let lock = NSLock()
+    private var value = false
+    func cancel() { lock.lock(); value = true; lock.unlock() }
+    var isCancelled: Bool { lock.lock(); defer { lock.unlock() }; return value }
+}
+
 struct NativeEditInstruction: Encodable {
     let text: String
     let document: String
@@ -25,27 +32,51 @@ enum NativeSessionLauncher {
     static func process(script: URL, document: URL, codex: URL?, references: [(url: URL, name: String)], includePage: Bool, instructionFile: URL? = nil) -> Process {
         let process = Process()
         process.environment = environment(codex: codex)
-        process.executableURL = URL(fileURLWithPath: "/bin/sh")
-        // Finder and Terminal can resolve different Python installations.
-        // Probe in PATH order, preserving spaces in interpreter and document paths.
-        let launch = """
-        oldifs=$IFS
-        IFS=:
-        for dir in $PATH; do
-            IFS=$oldifs
-            if [ -x "$dir/python3" ] && "$dir/python3" -c 'import PIL.Image' 2>/dev/null; then
-                exec "$dir/python3" "$@"
-            fi
-            IFS=:
-        done
-        echo '找不到装有 Pillow 的 Python 3 环境。源码用户请在项目 .venv 中安装 requirements.txt；详见 README。' >&2
-        exit 1
-        """
-        process.arguments = ["-c", launch, "ppt-cursor", script.path, "session", document.path]
+        // Resolve in a separate native process: no UI blocking, credential reads,
+        // or consumption of the API settings waiting on standard input.
+        process.executableURL = Bundle.main.executableURL
+        process.arguments = ["--launch-native-worker", script.path, "session", document.path]
             + (includePage ? ["--include-page"] : [])
             + (instructionFile.map { ["--instruction-file", $0.path] } ?? [])
             + references.flatMap { ["--named-reference", $0.url.path, $0.name] }
         return process
+    }
+
+    static func launchWorker(arguments: [String]) -> Never {
+        // Keep the bootstrap, probes and eventual worker in one stoppable group.
+        _ = setpgid(0, 0)
+        let cancellation = BootstrapCancellation()
+        // Reap a stuck probe before exiting, including probes ignoring SIGTERM.
+        signal(SIGTERM, SIG_IGN)
+        let termination = DispatchSource.makeSignalSource(signal: SIGTERM, queue: .global(qos: .userInitiated))
+        termination.setEventHandler { cancellation.cancel() }
+        termination.resume()
+        FileHandle.standardOutput.write(Data("PPT_CURSOR_PHASE=检查环境\n".utf8))
+        let environment = ProcessInfo.processInfo.environment
+        let resolved = EnvironmentDiagnostics.python(environment: environment, probe: { url, environment, timeout in
+            EnvironmentDiagnostics.probePython(url, environment: environment, timeout: timeout,
+                                               cancelled: { cancellation.isCancelled })
+        }, cancelled: { cancellation.isCancelled })
+        if cancellation.isCancelled { exit(0) }
+        guard let python = resolved.url else {
+            let detail = resolved.timedOut ? "Python 环境检查超时。请打开环境检查，修复 Python/Pillow 后重试。"
+                : "找不到装有 Pillow 的 Python 3 环境。请打开环境检查，按安装步骤处理后重试。"
+            FileHandle.standardError.write(Data((detail + "\n").utf8))
+            exit(5)
+        }
+        if let directory = environment["PPT_CURSOR_CONTROL_DIRECTORY"],
+           FileManager.default.fileExists(atPath: URL(fileURLWithPath: directory).appendingPathComponent("stop").path) { exit(0) }
+        FileHandle.standardOutput.write(Data("PPT_CURSOR_PHASE=读取\n".utf8))
+        // exec preserves stdin (including API settings), arguments and process identity.
+        termination.cancel()
+        signal(SIGTERM, SIG_DFL)
+        let pointers = ([python.path] + arguments).map { strdup($0) } + [nil]
+        pointers.withUnsafeBufferPointer { buffer in
+            _ = execv(python.path, buffer.baseAddress!)
+        }
+        for pointer in pointers { free(pointer) }
+        FileHandle.standardError.write(Data("Python 无法启动。请打开环境检查后重试。\n".utf8))
+        exit(5)
     }
 
     static func stop(_ process: Process, completion: @escaping (Error?) -> Void = { _ in }) {

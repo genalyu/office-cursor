@@ -24,6 +24,7 @@ python3 Scripts/test-image-selection.py
 ./Scripts/test-session-status.sh
 ./Scripts/test-bridge-read-timeout.sh
 ./Scripts/test-environment.sh
+python3 Scripts/test-native-bootstrap.py
 ./Scripts/test-model-connection.sh
 ./Scripts/test-preview-placement.sh
 ./Scripts/test-document-follow.sh

@@ -41,6 +41,12 @@ enum EnvironmentDiagnostics {
     }
 
     static func probePython(_ url: URL, environment: [String: String], timeout: TimeInterval = 2) -> ProbeResult {
+        probePython(url, environment: environment, timeout: timeout, cancelled: { false })
+    }
+
+    static func probePython(_ url: URL, environment: [String: String], timeout: TimeInterval,
+                            cancelled: () -> Bool) -> ProbeResult {
+        guard !cancelled() else { return .failed }
         let process = Process()
         process.executableURL = url
         process.arguments = ["-c", "import PIL.Image"]
@@ -49,8 +55,8 @@ enum EnvironmentDiagnostics {
         process.standardOutput = FileHandle.nullDevice
         process.standardError = FileHandle.nullDevice
         do { try process.run() } catch { return .failed }
-        let deadline = Date().addingTimeInterval(timeout)
-        while process.isRunning && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
+        let deadline = ProcessInfo.processInfo.systemUptime + timeout
+        while process.isRunning && !cancelled() && ProcessInfo.processInfo.systemUptime < deadline { Thread.sleep(forTimeInterval: 0.02) }
         if process.isRunning {
             kill(process.processIdentifier, SIGKILL)
             process.waitUntilExit()
@@ -58,6 +64,26 @@ enum EnvironmentDiagnostics {
         }
         process.waitUntilExit()
         return process.terminationStatus == 0 ? .available : .failed
+    }
+
+    // Both diagnostics and the worker bootstrap use this bounded resolver.
+    static func python(environment: [String: String],
+                       isExecutable: (String) -> Bool = FileManager.default.isExecutableFile(atPath:),
+                       probe: (URL, [String: String], TimeInterval) -> ProbeResult = probePython,
+                       budget: TimeInterval = 8, cancelled: () -> Bool = { false }) -> (url: URL?, timedOut: Bool) {
+        let deadline = ProcessInfo.processInfo.systemUptime + budget
+        var timedOut = false
+        for candidate in candidates("python3", environment: environment).filter({ isExecutable($0.path) }) {
+            if cancelled() { return (nil, timedOut) }
+            let remaining = deadline - ProcessInfo.processInfo.systemUptime
+            if remaining <= 0 { return (nil, true) }
+            switch probe(candidate, environment, min(2, remaining)) {
+            case .available: return (candidate, timedOut)
+            case .failed: break
+            case .timedOut: timedOut = true
+            }
+        }
+        return (nil, timedOut)
     }
 
     static func check(environment: [String: String], powerPoint: URL?, resources: URL?, model: Model,
@@ -71,19 +97,9 @@ enum EnvironmentDiagnostics {
         }
         add("PowerPoint", powerPoint == nil ? .missing : .ready,
             powerPoint == nil ? "请安装桌面版 Microsoft PowerPoint，再打开并保存本地 PPTX。" : "已找到桌面版 PowerPoint。检查不会打开或修改文稿。")
-        let deadline = Date().addingTimeInterval(budget)
-        var python: URL?
-        var timedOut = false
-        for candidate in candidates("python3", environment: environment).filter({ isExecutable($0.path) }) {
-            let remaining = deadline.timeIntervalSinceNow
-            if remaining <= 0 { timedOut = true; break }
-            switch probe(candidate, environment, min(2, remaining)) {
-            case .available: python = candidate
-            case .failed: break
-            case .timedOut: timedOut = true
-            }
-            if python != nil { break }
-        }
+        let resolved = python(environment: environment, isExecutable: isExecutable, probe: probe, budget: budget)
+        let python = resolved.url
+        let timedOut = resolved.timedOut
         if let python {
             add("Python 与 Pillow", .ready, "使用：\(python.path)\nPillow 可正常导入。", report: "已找到可导入 Pillow 的 Python 3。")
         } else {

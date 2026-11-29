@@ -22,6 +22,8 @@ precondition(SessionPhase.workerExit(1, detail: "HTTP 401 invalid API key") == .
 precondition(SessionPhase.workerExit(3, detail: "page changed") == .cancelled)
 precondition(SessionPhase.workerExit(4, detail: "PowerPoint read failed") == .readFailed)
 precondition(SessionPhase.readFailed.title(elapsed: 400) == "读取失败")
+precondition(SessionPhase.startup.title(elapsed: 2) == "检查环境 2s")
+precondition(SessionPhase.workerExit(5, detail: "Python 环境检查超时") == .environment)
 precondition(SessionPhase.workerExit(0, detail: "") == .paused)
 print("Session phases, worker compatibility and elapsed-time labels passed")
 SWIFT

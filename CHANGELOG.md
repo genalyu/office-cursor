@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0 preview — build 55
+
+- Replace unbounded startup Python probing with the same bounded resolver used by environment diagnostics: two seconds per candidate and an eight-second overall probe budget, then actionable environment failure.
+- Run resolution in a native bootstrap process, display a distinct timed environment-check phase, preserve worker arguments and API settings on stdin, and exec the selected interpreter without changing the worker PID. No controller or credential access is initialized by this path.
+- Clean up and reap a blocked probe when pausing, including a probe that ignores SIGTERM. Add real-process timeout, fallback, total-budget, argument/stdin, stop and failure-status regression coverage.
+
 ## 0.1.0 preview — build 54
 
 - Use Qwen4-Max non-thinking mode only for the focused post-search image choice on the supported Aliyun API connection. General editing, no-fit fallback and correction attempts retain their existing reasoning mode; other providers/models and CLI behavior are unchanged.
