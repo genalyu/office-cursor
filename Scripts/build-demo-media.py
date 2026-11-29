@@ -29,7 +29,17 @@ SCENES = [
     ('request-after.png', '08 / YOUR REQUEST', 'The exact words.\nThe same styling.', 'The requested text was changed\nand accepted in PowerPoint.\nAutomatic suggestions continued.', 6),
     ('solar-before.png', '09 / FIND A REAL IMAGE', 'No image upload\nrequired.', 'The model chooses search terms\nfrom the solar-energy slide.', 6),
     ('solar-after.png', '10 / WEB ASSETS', 'Search. Review.\nInsert.', 'A Commons public-domain photo\nwas inserted into PowerPoint.\nSource and credit stayed attached.', 8),
-    ('process-05.png', 'PPT CURSOR / OPEN SOURCE', 'Your slides.\nYour final say.', 'macOS preview / MIT\ngithub.com/genalyu/office-cursor\nSetup and limitations in README.', 6),
+    ('process-05.png', 'OFFICE CURSOR / OPEN SOURCE', 'Your slides.\nYour final say.', 'macOS preview / MIT\ngithub.com/genalyu/office-cursor\nSetup and limitations in README.', 6),
+]
+
+
+PROMO = [
+    ('process-00.png', 'OFFICE CURSOR', 'Edit in Word\nand PowerPoint.', 'One macOS app for both editors.\nReview each change before it\nreaches your document.', 3),
+    ('process-05.png', 'POWERPOINT', 'Build a slide\none edit at a time.', 'Five accepted suggestions turned\nthree editable labels into this\nprocess diagram.', 3),
+    ('solar-after.png', 'POWERPOINT', 'Find a photo\nfor the slide.', 'The model searched Commons.\nThe accepted picture keeps its\nsource and public-domain credit.', 3),
+    ('word-review.png', 'WORD', 'Review a\nparagraph edit.', 'Compare the original sentence\nwith the proposed replacement\nbefore accepting it in Word.', 3),
+    ('word-image-preview.jpg', 'WORD', 'Choose where\nthe photo goes.', 'Review the picture, its source\nand the paragraph it will follow.', 3),
+    ('word-image-accepted.jpg', 'WORD', 'Keep writing\naround the image.', 'The photo is embedded in the\nWord document. Each original\nparagraph stays editable.', 3),
 ]
 
 
@@ -51,12 +61,17 @@ def render(name, scenes, scratch):
             (folder/f'{label}.txt').write_text(copy)
         full = asset.startswith(('solar', 'request'))
         art = 'scale=624:468,pad=760:470:68:1:color=white' if full else 'crop=1320:620:60:100,scale=740:348,pad=760:470:10:61:color=white'
+        if asset.startswith('word-'):
+            crop = {'word-review.png': 'crop=1072:586:24:670,',
+                    'word-image-preview.jpg': 'crop=812:490:12:482,'}.get(asset, '')
+            art = crop + 'scale=760:470:force_original_aspect_ratio=decrease,pad=760:470:(ow-iw)/2:(oh-ih)/2:color=0x102539'
         # Product labels surround unaltered preview pixels; process scenes zoom in.
         drawing=(f'[0:v]{art}[slide];[1:v][slide]overlay=470:140,'
                  'drawbox=x=48:y=65:w=40:h=4:color=0x78e0cf:t=fill,')
         for label,y,size,color in [('kicker',91,15,'0x78e0cf'),('title',163,38,'white'),('body',350,20,'0xc4d4db')]:
             drawing+=f"drawtext=fontfile='{FONT}':textfile='{folder/str(label+'.txt')}':x=48:y={y}:fontsize={size}:fontcolor={color}:line_spacing=12,"
-        drawing+=(f"drawtext=fontfile='{FONT}':text='REAL MODEL PREVIEWS / EDITED REPLAY - NOT REAL-TIME':x=48:y=660:fontsize=15:fontcolor=0x9eb6c0,"
+        footage = 'OFFICE CURSOR / EDITED DEMONSTRATION' if name == 'promo' else 'REAL MODEL PREVIEWS / EDITED REPLAY - NOT REAL-TIME'
+        drawing+=(f"drawtext=fontfile='{FONT}':text='{footage}':x=48:y=660:fontsize=15:fontcolor=0x9eb6c0,"
                   f"drawtext=fontfile='{FONT}':text='{index+1:02} / {len(scenes):02}':x=1140:y=660:fontsize=15:fontcolor=0x9eb6c0,"
                   'fade=t=in:st=0:d=0.2,format=yuv420p[out]')
         clip=folder/'clip.mp4'
@@ -75,8 +90,7 @@ def render(name, scenes, scratch):
 with tempfile.TemporaryDirectory(prefix='ppt-media-') as temp:
     scratch=Path(temp)
     render('demo',SCENES,scratch)
-    promo=[(*SCENES[index][:4],3) for index in [0,2,6,8,10,11]]
-    render('promo',promo,scratch)
+    render('promo',PROMO,scratch)
     run(['ffmpeg','-y','-hide_banner','-loglevel','error','-ss','0.5','-i',str(MEDIA/'promo.mp4'),'-frames:v','1',str(MEDIA/'poster.png')])
     run(['ffmpeg','-y','-hide_banner','-loglevel','error','-i',str(MEDIA/'promo.mp4'),'-filter_complex',
          'fps=6,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=96[p];[b][p]paletteuse=dither=bayer',

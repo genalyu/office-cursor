@@ -3,7 +3,7 @@
 [Watch the demos in your browser](https://genalyu.github.io/office-cursor/?lang=en). The buildless player is published by GitHub Pages from `main:/docs`, with HTTPS enforced. It serves the same repository MP4/VTT files directly; no external player, analytics, model access or credentials are involved. It supports Chinese/English, clip deep links, native video controls, captions and downloads. To preview locally, run `python3 -m http.server 8769 --bind 127.0.0.1 --directory docs` from the repository and open `http://127.0.0.1:8769/`.
 
 - `hero.svg`: original, code-authored workflow illustration, not an application screenshot.
-- `promo.mp4`: 18-second promotional overview.
+- `promo.mp4`: 18-second overview of both editors, combining PowerPoint slide previews with native Word text-review and image-insertion captures.
 - `demo.mp4`: 74-second walkthrough of real model-generated previews and accepted changes.
 - `demo.gif`: lightweight README preview of the promotional overview.
 - `*.vtt`: English captions; all substantive copy is also visible in the video.
@@ -24,7 +24,7 @@
 
 Rebuild the native-screenshot walkthrough with `python3 Scripts/build-native-walkthrough.py` (FFmpeg with drawtext; optional `PPT_CURSOR_VIDEO_FONT`). The original screenshots are included, so no model, credentials or live PowerPoint session is needed for reproduction.
 
-**`promo.mp4` and `demo.mp4` are edited preview replays, not real-time screen recordings.** Every scene is labelled accordingly. Process scenes zoom into the diagram; the solar and requested-edit slides are shown in full. Scene durations are editorial and must not be used as latency measurements. No generated mock screenshot is presented as native application footage. See the [live verification report](../QA-2026-11-28.md) for actual timings, writeback and limitations.
+**The overview and walkthrough are edited demonstrations.** Every scene is labelled accordingly. Process scenes zoom into the diagram; the solar and requested-edit slides are shown in full. Scene durations are editorial and must not be used as latency measurements. No generated mock screenshot is presented as native application footage. See the [live verification report](../QA-2026-11-28.md) for actual timings, writeback and limitations.
 
 The solar image is [Topaz Solar Farm, California Valley](https://commons.wikimedia.org/wiki/File:Topaz_Solar_Farm,_California_Valley.jpg), marked public domain by Commons. Credit: Earth Observatory image by Jesse Allen, using EO-1 ALI data provided courtesy of the NASA EO-1 team; caption by Adam Voiland. Original attribution metadata is in `source/solar-credit.json` and is retained in the inserted picture's alternative text.
 

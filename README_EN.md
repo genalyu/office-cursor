@@ -46,7 +46,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.62](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.62/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.62)
+[Apple Silicon preview v0.1.0-preview.63](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.63/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.63)
 
 Unzip and open `Office Cursor.app`. Open the desktop Word or PowerPoint app for the document you want to edit. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 

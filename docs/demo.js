@@ -4,7 +4,7 @@ const copy = {
   word:"Edit a Word paragraph", wordMeta:"9 sec · Actual screenshots",
   skip:'Skip to video',source:'GitHub source',eyebrow:'Open-source Word and PowerPoint companion · macOS preview',
   heading:'Edit together in Word and PowerPoint.',lead:'Keep working in Word or PowerPoint. Tell AI what to change, review its suggestion, and accept when ready. Then keep collaborating.',
-  install:'Download and setup',play:'Play demo',pause:'Pause video',native:'Native-window tour',nativeMeta:'24 sec · Actual screenshots',demo:'Full workflow replay',demoMeta:'74 sec · Five accepted edits',promo:'Project overview',promoMeta:'18 sec · Quick introduction',
+  install:'Download for Apple Silicon',play:'Play demo',pause:'Pause video',native:'Native-window tour',nativeMeta:'24 sec · Actual screenshots',demo:'Full workflow replay',demoMeta:'74 sec · Five accepted edits',promo:'Project overview',promoMeta:'18 sec · Quick introduction',
   disclosure:'Edited real test screenshots or model previews, not continuous screen recordings. Playback duration is not model response time.',
   download:'Download this video',next:'Keep your own pace',nextBody:'Give a specific request, or let AI suggest a next step from the current slide. Accept, dismiss or pause — you decide.',guide:'User guide (Chinese)',wordVerification:'Word verification',verification:'PowerPoint verification',credits:'Sources and capture details',
   requirements:'Requires macOS 13+, the corresponding Office desktop app and a model connection. The download includes Python and Pillow. PowerPoint uses macOS Quick Look for page previews when LibreOffice is absent. The current preview package is not notarized by Apple.'
@@ -14,7 +14,7 @@ const clips = {
   word:{file:'word-review',poster:'word-poster.png',kind:['真实窗口 · 截图剪辑','Real windows · Edited screenshots'],title:['在 Word 中改写一段文字','Revise a paragraph in Word'],description:['在 Office Cursor 核对修改前后的句子，点击采纳后在 Word 中查看结果。','Compare the two sentences in Office Cursor and see the accepted change in Word.']},
   native:{file:'native-walkthrough',poster:'native-poster.png',kind:['真实窗口 · 截图剪辑','Real windows · Edited screenshots'],title:['在 PowerPoint 中预览和采纳','Review and accept in PowerPoint'],description:['真实窗口展示自动搜图的建议、来源入口和采纳后的 PowerPoint。未上传参考图，原有流程图保持可编辑。','Actual windows show an automatically searched image, its source and the accepted PowerPoint result. No reference image was uploaded; the original process remained editable.']},
   demo:{file:'demo',poster:'poster.png',kind:['真实模型输出 · 预览回放','Real model output · Preview replay'],title:['五轮连续采纳，再按要求修改和配图','Five accepted edits, requested text changes and image search'],description:['从三个文字标签开始，连续采纳五轮建议，再演示明确修改要求和自主搜图。画面来自真实模型预览与经过验证的写入。','Start with three labels and follow five accepted suggestions, then a specific text request and autonomous image search. Frames come from real model previews and verified writes.']},
-  promo:{file:'promo',poster:'poster.png',kind:['项目介绍 · 剪辑回放','Project overview · Edited replay'],title:['快速了解人机协作的节奏','A quick look at the collaboration'],description:['了解预览、采纳、持续协作与自动配图。你保持对每次修改的最终决定权。','See preview, acceptance, continuous collaboration and automatic image search. You keep the final say on every change.']}
+  promo:{file:'promo',poster:'poster.png',kind:['项目介绍 · 剪辑回放','Project overview · Edited replay'],title:['快速了解人机协作的节奏','A quick look at the collaboration'],description:['看 PowerPoint 连续完善流程图，再看 Word 改写段落、核对图片并嵌入正文。','Follow a PowerPoint diagram through successive edits, then review a paragraph change and embed a sourced photo in Word.']}
 };
 const player = document.querySelector('#player');
 const play = document.querySelector('#play');
@@ -24,7 +24,6 @@ if (english) {
   document.documentElement.lang = 'en';
   document.title = 'Office Cursor · Workflow demos';
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = copy[el.dataset.i18n]; });
-  document.querySelector('#install-link').href = 'https://github.com/genalyu/office-cursor/blob/main/README_EN.md#download';
   document.querySelector('nav').setAttribute('aria-label','Page navigation');
   document.querySelector('#showcase').setAttribute('aria-label','Workflow demos');
   document.querySelector('#clip-picker').setAttribute('aria-label','Choose a demo');
