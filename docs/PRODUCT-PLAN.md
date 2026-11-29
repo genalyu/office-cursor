@@ -17,7 +17,7 @@ The target is a dependable human–AI PowerPoint workflow with the installation,
 - [x] Control window provides readable progress, a current preview, accept/dismiss, pause/retry and recovery actions.
 - [x] Model setup, inaccessible credentials and dependencies have actionable feedback; key-free diagnostic UI verified in build 45, stale/write-failure recovery verified in build 46.
 - [x] Cancellation, switching documents, stale responses and failures preserve user work in the recorded scenarios. Build 52 adds a real native-write pause test with an injected delay after mutation; acceptance, checkpoint and eventual worker exit were verified. This is scenario coverage, not a claim that every possible failure is covered.
-- [x] Regression checks and packaging pass locally and on CI through build 52; downloaded release checksum, signature and worker/bridge-source matches verified.
+- [x] Regression checks and packaging pass locally and on CI through build 53; downloaded release checksum, signature and worker/bridge-source matches verified.
 - [x] Current Apple Silicon preview download, prerequisites and troubleshooting. Intel builds and a broader compatibility matrix remain open.
 - [x] Bilingual README with concise value proposition, verified preview renders, workflow and installation; real native-window screenshots now show image review and accepted PowerPoint results.
 - [x] Short promotional video, longer demo replay and a 24-second native-screenshot walkthrough, with source provenance and explicit non-real-time labelling. Continuous native screen recording remains open.
@@ -25,9 +25,10 @@ The target is a dependable human–AI PowerPoint workflow with the installation,
 - [x] Reproducible media sources, captions, credits and the existing public demo deck.
 - [x] Contribution guide, architecture, roadmap, changelog, security policy, issue/PR templates and useful repository metadata.
 
-## Current priorities after build 52
+## Current priorities after build 53
 
 - Compact native additions now pass real-model label generation, editable group acceptance and automatic continuation. The aligned-label request took 4.608 s model / 2.404 s render; the next compact proposal took 6.686 / 1.732 s. Broaden representative diagrams and complex-style coverage without sacrificing output fidelity.
+- Post-search image selection now uses a focused schema and context while retaining visual relevance judgment and the complete edit fallback. Fixed-output request text is 66.6–70.2% smaller with identical rendered output, but the live selection sample took 11.689 s versus an earlier related 10.016 s sample. Do not claim a measured latency improvement; provider/vision latency remains open performance work.
 - Broaden real-provider timing samples beyond the verified API font-size and CLI requested-text scenarios. Temporary format/duration metrics are implemented without logging prompts or slide contents.
 - Full submit-to-display-ready text samples measured 6.678 s before and 6.599 s after removing an explicit request's unnecessary initial 500 ms debounce. Model/render variation offsets some savings; do not advertise a fixed total speedup. Build 50 adds worker and native phase measurements and overlaps immutable baseline rendering with model inference. A live requested edit reached display-ready in 5.109 s with equal preview pixels/PPTX parts, accepted successfully and continued. The initial controller capture/worker startup remains a 0.789 s combined residual; broader representative sampling remains open. See PERFORMANCE.md for reproducible benchmarks and timing definitions.
 - The full explicit-request control-window submission/acceptance path passed twice through the API connection; the real CLI/model/staging path also passed. Continue covering broader edit types and longer sessions.
