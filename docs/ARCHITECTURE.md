@@ -1,6 +1,10 @@
 # Architecture
 
-PPT Cursor is a macOS menu-bar app with a Swift/AppKit controller and a Python staging worker. It edits the user's current PowerPoint document only after an explicit acceptance and a fresh baseline check.
+Office Cursor has one AppKit controller for Word and PowerPoint. Both editors share saved model settings, phase feedback and explicit acceptance. Each editor owns its document identity, preview and native writeback.
+
+Word uses `WordSession` to bind a local DOCX, collect bounded paragraph context, request a structured edit and display the original and proposed text. `WordBridge` checks the live Word baseline again before replacing the changed span. The native API and CLI transports are shared with the Swift PowerPoint predictor. Word runs independently of the PowerPoint Python worker.
+
+PowerPoint stages a slide proposal in a temporary presentation and renders it for review. The diagram follows the PowerPoint path.
 
 ```mermaid
 flowchart LR
@@ -26,13 +30,13 @@ flowchart LR
 | --- | --- |
 | `Sources/CursorApp/main.swift` | App lifecycle, session process, model configuration, user commands and phase feedback |
 | `NativeSessionLauncher.swift` | Native bootstrap selects Python with bounded probes, preserves worker stdin/arguments and process identity, and coordinates safe session shutdown |
-| `EnvironmentDiagnostics.swift` / `EnvironmentWindow.swift` | Local dependency checks with bounded Python probes, actionable results and a path-redacted summary; no Keychain access |
+| `EnvironmentDiagnostics.swift` / `EnvironmentWindow.swift` | Per-editor local dependency checks and redacted summaries. Only PowerPoint probes Python and its renderer |
 | `SessionPhase.swift` | Shared worker event vocabulary, elapsed labels and explanations |
 | `DocumentFollowPolicy.swift` | Reject stale document observations and transient staging-document activations |
 | `PreviewPlacement.swift` | Keep the floating preview and controls in the visible lower-left of the PowerPoint window |
 | `StagedSubmission.swift` | Distinguish ready/exporting/writing/failed; failed proposals retain recovery controls but cannot be accepted twice |
 | `StagedPreview.swift` | Display proposal, suspend on focus changes, route acceptance and recheck before applying |
-| `Sources/MacIntegration` | PowerPoint snapshots and guarded native writeback, with rollback checks |
+| `Sources/MacIntegration` | Native Word and PowerPoint snapshots and guarded writeback |
 | `Scripts/stage-drawing.py` | Context, provider calls, untrusted DrawingML validation, staged PPTX, rendering and session recovery |
 | `Scripts/shape_inserts.py` | Validate compact additions and compile them to self-contained editable shapes/groups without replacing existing objects |
 | `Scripts/web_assets.py` | Bounded Commons search, license filtering, URL/redirect validation and raster normalization |

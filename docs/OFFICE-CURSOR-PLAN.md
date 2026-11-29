@@ -29,8 +29,8 @@ The owner additionally requires a minimal interface with no redundant controls, 
 - [ ] Preserve PPT automatic web image search and support appropriate Word image insertion with provenance.
 - [ ] Shared Office Cursor control window, diagnostics, onboarding and shortcuts appropriate to each editor.
 - [ ] Minimal UI plus idle/activation resource and responsiveness measurements on both hosts.
-- [ ] Single renamed repository and downloadable Office Cursor package; preserve existing settings and old project-link compatibility.
+- [x] Single renamed repository and downloadable Office Cursor package; preserve existing settings and old project-link compatibility.
 - [ ] Full offline/CI plus real packaged-app tests; measure component and end-to-end latency separately.
 - [ ] Bilingual project pages, clear installation/support matrix, updated architecture/contribution docs, promotional/demo videos and real screenshots covering both editors.
 
-The checklist remains open until the combined app is implemented and verified. The existing PPT build 55 is the stable migration baseline; do not present that release as Word-capable.
+The first public combined preview with the Word document-binding fix is build 57. The remaining gates above track additional implementation and verification.

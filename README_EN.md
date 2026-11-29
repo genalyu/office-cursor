@@ -44,7 +44,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.57](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.57/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.57)
+[Apple Silicon preview v0.1.0-preview.58](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.58/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.58)
 
 Unzip and open `Office Cursor.app`. Use Word mode with desktop Word, or PowerPoint mode with desktop PowerPoint, Python/Pillow and LibreOffice. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
@@ -52,7 +52,7 @@ Use **环境检查… (Environment Check)** in the app or menu to find missing l
 
 ## Build and run
 
-Install Xcode Command Line Tools (Swift 5.9+), Python 3, PowerPoint and LibreOffice, then:
+Install Xcode Command Line Tools (Swift 5.9+). For Word only, clone the repository, run `./Scripts/build-app.sh`, then `./Scripts/check-environment.sh word`. For PowerPoint, install desktop PowerPoint, Python 3 and LibreOffice and use the following commands.
 
 ```sh
 git clone https://github.com/genalyu/office-cursor.git
@@ -66,6 +66,10 @@ open "dist/Office Cursor.app"
 ```
 
 [Other releases](https://github.com/genalyu/office-cursor/releases): check the commit, architecture and dependencies. Source builds discover the repository's `.venv`; relocated apps require a Python installation with Pillow in a supported location.
+
+For Word, open a copy of the [Word example](Examples/Word-Demo.docx) and place the cursor in a body paragraph. Choose Word in Office Cursor and check the filename. Enter an instruction, press ⌘Return and compare the proposed text before accepting.
+
+For PowerPoint, follow these steps.
 
 1. Open a copy of [Tab-Demo.pptx](Examples/Tab-Demo.pptx) in PowerPoint.
 2. Configure Codex CLI, OpenAI or Alibaba Cloud Bailian in the model settings. API keys stay in macOS Keychain; Codex CLI must already be signed in.

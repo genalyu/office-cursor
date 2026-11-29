@@ -59,13 +59,13 @@
 
 ### 下载预览版
 
-[下载 v0.1.0-preview.57 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.57/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.57)
+[下载 v0.1.0-preview.58 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.58/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.58)
 
 解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint、Python 3 + Pillow 和 LibreOffice；模型连接在应用内配置。安装后可点「环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
 
 ### 从源码构建
 
-环境：macOS 13+、Xcode Command Line Tools（Swift 5.9+）、Python 3、Microsoft PowerPoint、LibreOffice。
+在 macOS 13+ 上安装 Xcode Command Line Tools（Swift 5.9+）。以下步骤构建 PowerPoint 模式所需的 Python 环境。仅使用 Word 时，克隆仓库后直接运行 `./Scripts/build-app.sh`，再运行 `./Scripts/check-environment.sh word`。
 
 ```sh
 git clone https://github.com/genalyu/office-cursor.git
@@ -81,6 +81,10 @@ open "dist/Office Cursor.app"
 [其他版本](https://github.com/genalyu/office-cursor/releases)。核对 release 说明中的提交、架构和依赖。本地源码构建会优先使用项目 `.venv`，移动应用后需确保常见 Python 安装位置中有 Pillow。
 
 ### 第一条建议
+
+使用 Word 时，打开 [Word 示例](Examples/Word-Demo.docx) 的副本，在正文段落内放置光标，选择 Word 模式并核对文件名。输入修改要求，按 ⌘Return 生成建议，在窗口对照原文和建议后点击采纳。
+
+使用 PowerPoint 时按以下步骤操作。
 
 1. 复制并打开 [Tab-Demo.pptx](Examples/Tab-Demo.pptx)，保留原始示例。
 2. 在「模型连接…」选择 Codex CLI、OpenAI 或阿里云百炼。API 密钥保存在 macOS 钥匙串；Codex CLI 需先登录。
