@@ -20,8 +20,8 @@ class InstructionTests(unittest.TestCase):
             clock[0] += 0.25
         answers = iter([
             dict(summary="搜图", drawing="", replaceID=None, imageSearch="solar power"),
-            dict(summary="添加照片", drawing="", replaceID=None, referenceID="reference-0",
-                 placement=dict(x=10,y=10,width=100,height=100), imageSearch=None)])
+            dict(summary="添加照片", referenceID="reference-0",
+                 placement=dict(x=10,y=10,width=100,height=100))])
         def model(*args):
             clock[0] += 2
             return next(answers)

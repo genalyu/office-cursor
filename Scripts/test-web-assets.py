@@ -58,9 +58,11 @@ class WebAssetTests(unittest.TestCase):
                           "sourceURL": "https://commons.wikimedia.org/wiki/File:Solar_panel.png", "creator": "NASA"}
             responses = [dict(summary="Search", replaceID=None, drawing="", referenceID=None,
                               placement=None, imageSearch="solar panels"),
-                         dict(summary="Insert image", replaceID=None, drawing="", imageSearch=None,
+                         dict(summary="Insert image",
                               referenceID=None if fail else ("reference-1" if imported else "reference-0"),
                               placement=None if fail else dict(x=50, y=50, width=200, height=100))]
+            if fail:
+                responses[1].update(replaceID=None, drawing="", imageSearch=None)
             calls = []
             def model(settings, instructions, context, images, schema):
                 calls.append((json.loads(context), images, schema))
@@ -85,6 +87,8 @@ class WebAssetTests(unittest.TestCase):
                 renderer.assert_not_called()
                 self.assertEqual(calls[1][0]["references"], [])
             else:
+                self.assertEqual(set(calls[1][2]["required"]), {"summary", "referenceID", "placement"})
+                self.assertNotIn("shapes", calls[1][0])
                 self.assertEqual(phases[-1], "PPT_CURSOR_PHASE=生成预览")
                 self.assertEqual(len(calls[1][0]["references"]), 2 if imported else 1)
                 self.assertEqual(len(calls[1][1]), 2 if imported else 1)

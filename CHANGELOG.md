@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0 preview — build 53
+
+- Give post-search image selection a focused three-field response schema and layout/history context without full DrawingML. Keep every candidate image, source attribution, request and dismissal context.
+- Preserve the full editing fallback when no suitable image insertion is selected; reject malformed selection, unknown asset IDs and invalid positions. Keep foreground, preview and writeback validation.
+- Add API/CLI protocol, abstention, stale-state and exact PPTX equivalence coverage, plus a reproducible same-pixels benchmark. Controlled selection text is 66.6–70.2% smaller; the live sample did not demonstrate a latency improvement, so no speedup is claimed.
+- Record model stage, text-request bytes and image counts without logging model prompts or slide contents.
+
 ## 0.1.0 preview — build 52
 
 - Bound both current-document and full-page reads to 30 seconds, with a one-second termination grace period for unresponsive readers. Never apply this deadline to native writes or unknown operations.

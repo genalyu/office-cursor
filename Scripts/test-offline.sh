@@ -20,6 +20,7 @@ python3 Scripts/test-fast-preview.py
 python3 Scripts/test-render-workspace.py
 python3 Scripts/test-checkpoints.py
 python3 Scripts/test-web-assets.py
+python3 Scripts/test-image-selection.py
 ./Scripts/test-session-status.sh
 ./Scripts/test-bridge-read-timeout.sh
 ./Scripts/test-environment.sh

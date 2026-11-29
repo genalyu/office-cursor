@@ -33,3 +33,19 @@ Successful staged previews contain a temporary `metrics.json`. It stores duratio
 - `displayReadyAt`: wall-clock endpoint after panel initialization and `orderFront`, not the time a physical display painted a frame. Compare with an independently recorded submit time for end-to-end tests. Controller capture and worker startup precede `firstWatchSeconds`.
 
 See the [live QA record](QA-2026-11-28.md) for the real 5.109-second request, its complete phase breakdown, native acceptance, follow-up and a separately disclosed failed/retried comparison attempt.
+
+## Focused image selection (build 53)
+
+After web search, the model now receives a dedicated image-choice schema instead of the entire general editing protocol and DrawingML catalog. It still sees the same candidate images, provenance, current geometry/content, ordered history, user request and dismissed suggestions. An explicit no-fit decision returns to the full editing context/schema; zero candidates go straight to that fallback. Invalid selection output is rejected rather than silently treated as no fit.
+
+Reproduce a controlled comparison with build 52 (requires its Git tag, Pillow and the normal renderer dependencies):
+
+```sh
+python3 Scripts/benchmark-image-selection.py --output /tmp/ppt-image-selection-benchmark
+```
+
+Use a new output directory each time. This script uses a generated fixture, scripted model decisions and no network calls or PowerPoint edits. It compares all before/after/overlay RGBA pixels and every staged PPTX part; all matched locally. The synthetic fixture's second request fell from 8,823 to 2,625 UTF-8 bytes (70.2%). A separate public-photo sample measured 9,311 → 3,113 bytes (66.6%), also with identical pixels/PPTX parts. Counts include instructions, JSON context and schema, excluding encoded images and transport overhead. They are not token counts or latency measurements.
+
+Live qwen4-max selection with the new worker used the three-field format correctly and inserted the public-domain Topaz photo, preserving the three existing labels and automatically predicting again. Timings: initial model 2.120 s, search 5.036 s, selection model 11.689 s, rendering 2.208 s. A preceding build 52 selection took 10.016 s on a related public fixture. This is **not a demonstrated end-to-end speedup**; the scenes and provider timings differ, and the second call remains expensive. Foreground waiting is recorded separately and is not attributed to model latency. No fallback or format repair occurred in this sample.
+
+Temporary metrics now identify `modelStages`, `modelTextBytes` and `modelImageCounts` alongside model durations. A selection abstention can add a general-edit call; that deliberate fallback retains the original editing capability instead of forcing an unsuitable picture. Broader paired provider samples and a faster compatible vision model remain further performance work.
