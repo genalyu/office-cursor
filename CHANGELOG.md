@@ -1,5 +1,11 @@
 # Changelog
 
+## Office Cursor preview — build 63
+
+- Use Word image search and PowerPoint editing straight from the macOS download. It includes a private Python/Pillow runtime, and both editors can still use the existing model connection.
+- Preview the selected PowerPoint slide with macOS Quick Look when LibreOffice is absent. Rendering uses a disposable copy and supports hidden slides.
+- Test the relocated, signed archive with an unusable host Python environment before publishing.
+
 ## Office Cursor preview — build 62
 
 - Ask for a picture in Word and review the actual Commons image, its placement and source. Acceptance embeds the image after the selected paragraph with the source and license in its alternative text.

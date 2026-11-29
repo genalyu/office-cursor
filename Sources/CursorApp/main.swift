@@ -1233,6 +1233,12 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--show-staged-
     exit(0)
 }
 
+if CommandLine.arguments.dropFirst().first == "--render-slide-thumbnail" {
+    guard CommandLine.arguments.count == 4 else { exit(64) }
+    SystemSlidePreview.render(input: URL(fileURLWithPath: CommandLine.arguments[2]),
+                              output: URL(fileURLWithPath: CommandLine.arguments[3]))
+}
+
 // Internal bootstrap exits/execs before creating a controller or reading credentials.
 if CommandLine.arguments.dropFirst().first == "--launch-native-worker" {
     NativeSessionLauncher.launchWorker(arguments: Array(CommandLine.arguments.dropFirst(2)))

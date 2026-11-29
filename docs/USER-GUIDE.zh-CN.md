@@ -6,7 +6,7 @@ Office Cursor 是 MIT 开源的 macOS 菜单栏应用。在 Word 中对照原文
 
 ## 下载版开始
 
-从[项目首页的下载入口](../README.md#下载预览版)获取已验证的 Apple Silicon 预览包，解压后打开应用。Word 模式需要桌面版 Word。PowerPoint 模式需要桌面版 PowerPoint、Python/Pillow 和 LibreOffice。先点「环境检查…」确认这些依赖，再在「模型连接…」选择服务商；已有连接可沿用原密钥。Intel Mac 请使用下方源码构建。
+从[项目首页的下载入口](../README.md#下载预览版)获取已验证的 Apple Silicon 预览包，解压后打开应用。Word 模式需要桌面版 Word。PowerPoint 模式需要桌面版 PowerPoint。下载包内置 Python 和 Pillow。PowerPoint 在未安装 LibreOffice 时使用 macOS 快速查看生成页面预览。先点「环境检查…」确认这些依赖，再在「模型连接…」选择服务商；已有连接可沿用原密钥。Intel Mac 请使用下方源码构建。
 
 ## 从源码开始
 
@@ -18,7 +18,7 @@ Office Cursor 是 MIT 开源的 macOS 菜单栏应用。在 Word 中对照原文
 open "dist/Office Cursor.app"
 ```
 
-Word 联网配图也需要下方命令配置的 Python/Pillow 环境。使用 PowerPoint 时还需安装桌面版 PowerPoint 和 LibreOffice。模型可选已登录的 Codex CLI、OpenAI API 或阿里云百炼 API。
+Word 联网配图也需要下方命令配置的 Python/Pillow 环境。使用 PowerPoint 时还需安装桌面版 PowerPoint。模型可选已登录的 Codex CLI、OpenAI API 或阿里云百炼 API。
 
 ```sh
 python3 -m venv .venv
@@ -29,7 +29,7 @@ pip install -r requirements.txt
 open "dist/Office Cursor.app"
 ```
 
-从 Finder 启动本地 `dist` 中的源码构建时，会优先查找项目的 `.venv`；也会检查 PATH、Homebrew 和常见 Python 安装位置。将应用移至其他目录后，请确保常见安装位置中存在带 Pillow 的 Python。无需为几何预览启动 LibreOffice，但完整渲染及截图输入仍需要它，应用会在启动时检查安装。
+从 Finder 启动本地 `dist` 中的源码构建时，会优先查找项目的 `.venv`；也会检查 PATH、Homebrew 和常见 Python 安装位置。将应用移至其他目录后，请确保常见安装位置中存在带 Pillow 的 Python。运行 Scripts/package-mac.sh 可生成包含 Python/Pillow 的可移动下载包。
 
 [发布记录](https://github.com/genalyu/office-cursor/releases)列出每版修复；请使用项目首页推荐的已验证版本。测试包使用临时签名，尚未 Apple 公证。
 
@@ -47,7 +47,7 @@ Word 模式复用模型连接，支持 API 或已登录的 Codex CLI。模型收
 
 把光标放在要配图的正文段落，输入「在这段之后插入美国 Topaz Solar Farm 光伏电站的照片」。状态栏会显示「搜素材」和模型选用的关键词。预览会显示图片、定位段落、许可和「素材来源」链接。点击「采纳当前建议」后，图片嵌入 Word 的下一段，替代文字中保留标题、许可和来源链接。可以在 Word 里调整图片大小。
 
-联网配图需要 Python 3 和 Pillow。Word 的文字和段落对齐功能可单独使用。搜索范围为 Wikimedia Commons 中标记为公共领域或 CC0 的图片。首轮没有合适结果时，模型可换一组关键词再找一次。采纳时 Word 会短暂打开应用生成的图片文稿，完成嵌入后自动关闭。
+下载包已包含联网配图所需的 Python 和 Pillow。Word 的文字和段落对齐功能可单独使用。搜索范围为 Wikimedia Commons 中标记为公共领域或 CC0 的图片。首轮没有合适结果时，模型可换一组关键词再找一次。采纳时 Word 会短暂打开应用生成的图片文稿，完成嵌入后自动关闭。
 
 ## 在 PowerPoint 中使用
 
@@ -77,7 +77,7 @@ Word 模式复用模型连接，支持 API 或已登录的 Codex CLI。模型收
 
 - 浮动预览固定在 PowerPoint 窗口左下角，采纳／忽略按钮位于预览上方；移动窗口后会重新定位。控制窗口也能查看预览。
 - 纯移动、缩放、旋转使用**位置/尺寸示意**，直接生成带有明确说明的几何缩略图，不启动 LibreOffice；它不模拟文字或图片的最终外观。
-- 文本、颜色、新图形等修改通过 LibreOffice 渲染临时 PPTX，再显示变化。LibreOffice 与 PowerPoint 的字体和主题渲染可能存在差异。
+- 文本、颜色、新图形等修改通过临时 PPTX 生成页面预览。有 LibreOffice 时使用其渲染器，否则用 macOS 快速查看渲染目标幻灯片。预览中的字体和主题可能与 PowerPoint 略有差异。
 - 同一编辑会话复用自己的临时 LibreOffice 渲染配置，减少后续预览的初始化时间；不会使用或修改你的 LibreOffice 配置。暂停结束会话后删除临时目录，下次启动仍需初始化。渲染失败会换用新配置重试。
 - 默认左下角预览不依赖屏幕录制或画布边界识别。切换应用会隐藏预览并释放快捷键，返回后先核对当前页。
 - 空/不可见建议先补试一次，随后按 15、30、60 秒间隔继续寻找建议。模型格式或图形校验错误先立即纠正一轮，仍失败才退避；网络、限流和渲染故障不触发立即纠正，最长重试间隔 60 秒。纠正前会重新核对当前页，暂停或页面变化会阻止继续。持续预测会产生后续 API 调用；鉴权/权限错误仍需要修正连接。
@@ -107,12 +107,12 @@ Word 模式复用模型连接，支持 API 或已登录的 Codex CLI。模型收
 
 ## 环境检查
 
-从第 58 版起，「环境检查…」跟随控制窗口选中的编辑器。Word 模式检查桌面版 Word、段落编辑组件与模型配置。PowerPoint 模式额外检查 Python/Pillow 和 LibreOffice。两种检查均在本机运行，无需输入密钥或打开文稿。点击「重新检查」可在安装依赖后刷新；「复制诊断摘要」可用于反馈问题，摘要不包含密钥、文稿或完整本机路径。
+从第 58 版起，「环境检查…」跟随控制窗口选中的编辑器。Word 模式检查桌面版 Word、段落编辑组件与模型配置。PowerPoint 模式额外检查编辑运行环境和页面预览组件。两种检查均在本机运行，无需输入密钥或打开文稿。点击「重新检查」可在安装依赖后刷新；「复制诊断摘要」可用于反馈问题，摘要不包含密钥、文稿或完整本机路径。
 
-PowerPoint 环境检查与预测启动共用 Python 搜索路径，依次寻找可导入 Pillow 的解释器。环境检查与实际预测启动都使用同一探测逻辑：单个 Python 探测最多等待 2 秒，全部 Python 探测最多约 8 秒。卡住的候选会被结束，并在剩余时间内尝试后面的环境；全部失败会显示「环境未就绪」。启动期间显示「检查环境」及已用时间，暂停会清理正在探测的进程。这个期限不适用于模型请求、原生写入或整个启动流程。「本机依赖已就绪」只表示安装检查通过，模型登录、网络、权限和服务响应仍需实际生成建议验证。
+下载包直接使用内置运行环境。轻量源码构建的 PowerPoint 环境检查与预测启动共用 Python 搜索路径，依次寻找可导入 Pillow 的解释器。环境检查与实际预测启动都使用同一探测逻辑：单个 Python 探测最多等待 2 秒，全部 Python 探测最多约 8 秒。卡住的候选会被结束，并在剩余时间内尝试后面的环境；全部失败会显示「环境未就绪」。启动期间显示「检查环境」及已用时间，暂停会清理正在探测的进程。这个期限不适用于模型请求、原生写入或整个启动流程。「本机依赖已就绪」只表示安装检查通过，模型登录、网络、权限和服务响应仍需实际生成建议验证。
 
-- 缺少 Python/Pillow：源码用户按上面的步骤创建 `.venv` 并安装 `requirements.txt`。使用下载版时，在 Homebrew、Anaconda、Miniconda 等可发现的 Python 中安装 Pillow；移动应用后重新检查。
-- 缺少 LibreOffice：从 [LibreOffice 官网](https://www.libreoffice.org/download/download-libreoffice/)安装 macOS 版本，然后重新检查。它用于完整预览，不替代 PowerPoint。
+- 缺少 Python/Pillow：源码用户按上面的步骤创建 `.venv` 并安装 `requirements.txt`。下载版组件缺失时请重新解压完整应用。
+- 系统无法预览特定幻灯片时，可安装桌面版 LibreOffice 后重新生成建议。[LibreOffice 下载](https://www.libreoffice.org/download/download-libreoffice/)
 - 应用组件不完整：重新下载发布包，或运行 `Scripts/build-app.sh` 构建后打开 `dist` 中的应用。
 - 已保存的 API 配置显示「待确认」：检查不会尝试解锁密钥。若启动提示授权，打开「模型连接…」，密钥留空并保存，沿用原密钥并按系统提示完成授权；不必先重新填写密钥。
 
@@ -129,7 +129,7 @@ PowerPoint 环境检查与预测启动共用 Python 搜索路径，依次寻找�
 
 | 现象 | 处理 |
 | --- | --- |
-| 找不到 Python / Pillow / LibreOffice | 打开「环境检查…」，按对应提示安装后重新检查 |
+| 缺少运行环境或系统预览失败 | 打开「环境检查…」，按对应提示安装后重新检查 |
 | 一直等候文稿 | 打开本地 PPTX、保存，并切回 PowerPoint 普通视图 |
 | 读取失败 / 读取 PowerPoint 超时 | 先确认 PowerPoint 能正常操作，处理其待办弹窗后重试；如明确提示控制权限，请检查系统设置中的自动化权限。运行中的会话遇到暂时超时会自动重读；启动或提交要求失败时请重新操作，无需更换模型密钥。第 52 版为只读调用增加了 30 秒期限；写入不受此计时器影响 |
 | 对象尚未同步到文件 | 保存 PPTX，应用会继续；不会替你保存原稿 |

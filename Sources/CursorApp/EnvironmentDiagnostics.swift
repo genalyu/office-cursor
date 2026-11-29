@@ -50,7 +50,7 @@ enum EnvironmentDiagnostics {
         guard !cancelled() else { return .failed }
         let process = Process()
         process.executableURL = url
-        process.arguments = ["-c", "import PIL.Image"]
+        process.arguments = workerArguments(for: url, ["-c", "import PIL.Image"])
         process.environment = environment
         process.standardInput = FileHandle.nullDevice
         process.standardOutput = FileHandle.nullDevice
@@ -67,11 +67,26 @@ enum EnvironmentDiagnostics {
         return process.terminationStatus == 0 ? .available : .failed
     }
 
-    // Both diagnostics and the worker bootstrap use this bounded resolver.
-    static func python(environment: [String: String],
+    static func bundledPython(in resources: URL? = Bundle.main.resourceURL) -> URL? {
+        resources?.appendingPathComponent("Runtime/bin/python3.12")
+    }
+
+    static func workerArguments(for python: URL, _ arguments: [String]) -> [String] {
+        // Keep sibling imports for our scripts, isolate the packaged interpreter
+        // from user packages, and never write bytecode inside a signed app.
+        python == bundledPython() ? ["-EsBu"] + arguments : arguments
+    }
+
+    // Source builds can locate a local Pillow installation; release apps use
+    // the interpreter that was verified before the app was signed.
+
+    static func python(environment: [String: String], resources: URL? = Bundle.main.resourceURL,
                        isExecutable: (String) -> Bool = FileManager.default.isExecutableFile(atPath:),
                        probe: (URL, [String: String], TimeInterval) -> ProbeResult = probePython,
                        budget: TimeInterval = 8, cancelled: () -> Bool = { false }) -> (url: URL?, timedOut: Bool) {
+        if let bundled = bundledPython(in: resources), isExecutable(bundled.path) {
+            return (bundled, false)
+        }
         let deadline = ProcessInfo.processInfo.systemUptime + budget
         var timedOut = false
         for candidate in candidates("python3", environment: environment).filter({ isExecutable($0.path) }) {
@@ -101,10 +116,16 @@ enum EnvironmentDiagnostics {
         let required: [String]
         switch host {
         case .powerPoint:
-            let resolved = python(environment: environment, isExecutable: isExecutable, probe: probe, budget: budget)
+            let resolved = python(environment: environment, resources: resources, isExecutable: isExecutable, probe: probe, budget: budget)
             let python = resolved.url
             let timedOut = resolved.timedOut
-            if let python {
+            if let python, python == bundledPython(in: resources) {
+                if probe(python, environment, min(2, budget)) == .available {
+                    add("编辑运行环境", .ready, "已验证应用内置的 Python 和 Pillow。")
+                } else {
+                    add("编辑运行环境", .missing, "内置运行环境无法启动。请重新解压完整的 Office Cursor 应用，再运行环境检查。")
+                }
+            } else if let python {
                 add("Python 与 Pillow", .ready, "使用：\(python.path)\nPillow 可正常导入。", report: "已找到可导入 Pillow 的 Python 3。")
             } else {
                 add("Python 与 Pillow", .missing,
@@ -116,7 +137,10 @@ enum EnvironmentDiagnostics {
                     ? URL(fileURLWithPath: "/Applications/LibreOffice.app/Contents/MacOS/soffice") : nil)
             let converter = executable("pdftoppm", environment: environment, isExecutable: isExecutable) != nil
                 || isExecutable("/usr/bin/sips")
-            if office == nil {
+            let helper = resources?.deletingLastPathComponent().appendingPathComponent("MacOS/OfficeCursor")
+            if office == nil, let helper, isExecutable(helper.path) {
+                add("预览渲染", .ready, "使用 macOS 快速查看生成当前幻灯片的页面预览。")
+            } else if office == nil {
                 add("预览渲染", .missing, "请安装 LibreOffice，用于文字、图片和图形的完整预览。安装后点击重新检查。")
             } else if !converter {
                 add("预览渲染", .missing, "未找到系统图像转换工具 sips 或 pdftoppm。请查看使用指南的故障处理。")

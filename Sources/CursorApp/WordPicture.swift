@@ -38,7 +38,7 @@ final class WordPicture {
             let process = Process()
             process.executableURL = python
             process.environment = environment
-            process.arguments = [script.path, query, directory.path]
+            process.arguments = EnvironmentDiagnostics.workerArguments(for: python, [script.path, query, directory.path])
             process.standardOutput = FileHandle.nullDevice
             process.standardError = FileHandle.nullDevice
             try run.execute(process, timeout: 55, timeoutError: BridgeFailure("搜索公共图片超时，请稍后重试。"))

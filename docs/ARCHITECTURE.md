@@ -15,7 +15,7 @@ flowchart LR
     M -->|optional query| W[Commons search and validated candidates]
     W --> M
     M --> P[Stage disposable PPTX]
-    P --> R[Geometry preview or LibreOffice render]
+    P --> R[Geometry preview, LibreOffice or macOS Quick Look]
     R --> V[Control window and canvas preview]
     V -->|Accept| B[Recheck current document and baseline]
     B --> N[Native PowerPoint writeback]
@@ -29,7 +29,7 @@ flowchart LR
 | Component | Responsibility |
 | --- | --- |
 | `Sources/CursorApp/main.swift` | App lifecycle, session process, model configuration, user commands and phase feedback |
-| `NativeSessionLauncher.swift` | Native bootstrap selects Python with bounded probes, preserves worker stdin/arguments and process identity, and coordinates safe session shutdown |
+| `NativeSessionLauncher.swift` | Native bootstrap uses the packaged runtime or selects a source-build Python with bounded probes, preserves worker stdin/arguments and process identity, and coordinates safe session shutdown |
 | `EnvironmentDiagnostics.swift` / `EnvironmentWindow.swift` | Per-editor local dependency checks and redacted summaries. Only PowerPoint probes Python and its renderer |
 | `SessionPhase.swift` | Shared worker event vocabulary, elapsed labels and explanations |
 | `DocumentFollowPolicy.swift` | Reject stale document observations and transient staging-document activations |

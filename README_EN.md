@@ -9,7 +9,7 @@
 
 [Watch the Word editing demo](https://genalyu.github.io/office-cursor/?lang=en#word) · [Watch five PowerPoint edits](https://genalyu.github.io/office-cursor/?lang=en#demo)
 
-> Preview software. Requires macOS 13+, the corresponding Office desktop app and a working model connection. PowerPoint previews also require Python/Pillow and LibreOffice. Not notarized by Apple. The banner is a workflow illustration; compatibility validation remains ongoing.
+> Preview software. Requires macOS 13+, the corresponding Office desktop app and a working model connection. The download includes Python and Pillow. PowerPoint uses macOS Quick Look for page previews when LibreOffice is absent. Not notarized by Apple. The banner is a workflow illustration; compatibility validation remains ongoing.
 
 ## See the workflow
 
@@ -48,13 +48,13 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 [Apple Silicon preview v0.1.0-preview.62](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.62/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.62)
 
-Unzip and open `Office Cursor.app`. Word image search needs Python 3 and Pillow. Use Word mode with desktop Word, or PowerPoint mode with desktop PowerPoint, Python/Pillow and LibreOffice. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
+Unzip and open `Office Cursor.app`. Open the desktop Word or PowerPoint app for the document you want to edit. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
 Use **环境检查… (Environment Check)** in the app or menu to find missing local dependencies without reading the Keychain. The copyable summary excludes credentials, slide contents and full local paths. Installation checks do not verify model login or network access. [Troubleshooting guide](docs/USER-GUIDE.zh-CN.md#环境检查).
 
 ## Build and run
 
-Install Xcode Command Line Tools (Swift 5.9+). For Word text and paragraph formatting only, clone the repository, run `./Scripts/build-app.sh`, then `./Scripts/check-environment.sh word`. For Word image search, set up the Python environment below. For PowerPoint, also install desktop PowerPoint and LibreOffice.
+Install Xcode Command Line Tools (Swift 5.9+). For Word text and paragraph formatting only, clone the repository, run `./Scripts/build-app.sh`, then `./Scripts/check-environment.sh word`. For Word image search, set up the Python environment below. For PowerPoint, install desktop PowerPoint. LibreOffice is optional in the built app.
 
 ```sh
 git clone https://github.com/genalyu/office-cursor.git
@@ -67,7 +67,7 @@ pip install -r requirements.txt
 open "dist/Office Cursor.app"
 ```
 
-[Other releases](https://github.com/genalyu/office-cursor/releases): check the commit, architecture and dependencies. Source builds discover the repository's `.venv`; relocated apps require a Python installation with Pillow in a supported location.
+[Other releases](https://github.com/genalyu/office-cursor/releases): check the commit, architecture and dependencies. Default lightweight source builds discover the repository's `.venv`; relocated apps require a Python installation with Pillow in a supported location.
 
 For Word, open a copy of the [Word example](Examples/Word-Demo.docx) and place the cursor in a body paragraph. Choose Word in Office Cursor and check the filename. Enter an instruction, press ⌘Return and compare the proposed text before accepting.
 

@@ -21,7 +21,7 @@
 
 [观看 Word 段落改写演示](https://genalyu.github.io/office-cursor/#word) · [观看 PowerPoint 连续采纳](https://genalyu.github.io/office-cursor/#demo)
 
-> 当前为 macOS 预览版。需要相应的桌面版 Office 应用和模型连接。Word 联网配图需要 Python/Pillow，PowerPoint 完整预览还需要 LibreOffice。应用尚未 Apple 公证；完整兼容性验证仍在进行。顶部图是工作流程示意，实际功能以本文与验证记录为准。
+> 当前为 macOS 预览版。需要相应的桌面版 Office 应用和模型连接。下载包内置 Python 和 Pillow。PowerPoint 在未安装 LibreOffice 时使用 macOS 快速查看生成页面预览。应用尚未 Apple 公证；完整兼容性验证仍在进行。顶部图是工作流程示意，实际功能以本文与验证记录为准。
 
 ## 看看协作过程
 
@@ -65,7 +65,7 @@
 
 [下载 v0.1.0-preview.62 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.62/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.62)
 
-解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint、Python 3 + Pillow 和 LibreOffice；模型连接在应用内配置。安装后可点「环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
+解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint。两种模式共用应用内的模型连接。安装后可点「环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
 
 ### 从源码构建
 
@@ -82,7 +82,7 @@ pip install -r requirements.txt
 open "dist/Office Cursor.app"
 ```
 
-[其他版本](https://github.com/genalyu/office-cursor/releases)。核对 release 说明中的提交、架构和依赖。本地源码构建会优先使用项目 `.venv`，移动应用后需确保常见 Python 安装位置中有 Pillow。
+[其他版本](https://github.com/genalyu/office-cursor/releases)。核对 release 说明中的提交、架构和依赖。默认的轻量源码构建会优先使用项目 `.venv`，移动应用后需确保常见 Python 安装位置中有 Pillow。
 
 ### 第一条建议
 

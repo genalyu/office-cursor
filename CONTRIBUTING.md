@@ -1,10 +1,10 @@
 # Contributing to Office Cursor
 
-Office Cursor is a macOS menu bar application for PowerPoint. The project uses Swift/AppKit for the UI and PowerPoint bridge, and Python for the staged DrawingML pipeline.
+Office Cursor is a macOS menu bar application for Microsoft Word and PowerPoint. The project uses Swift/AppKit for the UI and PowerPoint bridge, and Python for the staged DrawingML pipeline.
 
 ## Development
 
-Use macOS 13+, Swift 5.9+, and Python 3 with Pillow. PowerPoint and LibreOffice are needed for live and full-render integration checks. Run `Scripts/check-environment.sh` to inspect local dependencies; it never reads API credentials.
+Use macOS 13+, Swift 5.9+, and Python 3 with Pillow. Use the corresponding desktop Office app for integration checks. Install LibreOffice for its renderer benchmarks. The release package also supports the macOS Quick Look renderer. Run `Scripts/check-environment.sh` to inspect local dependencies; it never reads API credentials.
 
 ```sh
 python3 -m venv .venv
@@ -39,3 +39,7 @@ Never bypass the baseline checks before writeback. Only consume an accept comman
 ## Reporting bugs
 
 Provide macOS and PowerPoint versions, the build/commit, provider/model name (no key), steps, expected/actual behavior, and whether the issue affects overlay or thumbnail previews. Use a minimal non-private PPTX when possible. Include model and preview timings separately for performance reports.
+
+## Packaging the editing runtime
+
+Run `./Scripts/package-mac.sh` on the target Mac architecture. The packager downloads the pinned python-build-standalone distribution, its license notices and a matching Pillow wheel, verifies their SHA-256 digests and signs nested binaries before signing the app. It tests the relocated archive using its own interpreter. The notices ship under `Contents/Resources/Runtime/notices` and in Pillow’s distribution metadata.

@@ -36,13 +36,11 @@ else
         printf '缺少 Pillow：在 Python 虚拟环境中运行 pip install -r requirements.txt\n'
         failed=1
     fi
-    set -- 'Microsoft PowerPoint' LibreOffice
+    set -- 'Microsoft PowerPoint'
 fi
 for app do
     if [ -d "/Applications/$app.app" ]; then
         printf 'OK   %s\n' "$app"
-    elif [ "$app" = LibreOffice ] && command -v soffice >/dev/null 2>&1; then
-        printf 'OK   LibreOffice (PATH)\n'
     else
         printf '缺少 %s：请安装桌面应用\n' "$app"
         failed=1

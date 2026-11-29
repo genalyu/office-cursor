@@ -70,7 +70,7 @@ enum NativeSessionLauncher {
         // exec preserves stdin (including API settings), arguments and process identity.
         termination.cancel()
         signal(SIGTERM, SIG_DFL)
-        let pointers = ([python.path] + arguments).map { strdup($0) } + [nil]
+        let pointers = ([python.path] + EnvironmentDiagnostics.workerArguments(for: python, arguments)).map { strdup($0) } + [nil]
         pointers.withUnsafeBufferPointer { buffer in
             _ = execv(python.path, buffer.baseAddress!)
         }
