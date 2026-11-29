@@ -11,6 +11,12 @@ public enum OfficeHost: String, Codable, CaseIterable, Sendable {
     }
     public var displayName: String { self == .powerPoint ? "PowerPoint" : "Word" }
     public var fileExtension: String { self == .powerPoint ? "pptx" : "docx" }
+    public init?(bundleIdentifier: String?) {
+        guard let bundleIdentifier, let match = Self.allCases.first(where: {
+            $0.bundleIdentifier.caseInsensitiveCompare(bundleIdentifier) == .orderedSame
+        }) else { return nil }
+        self = match
+    }
     public init?(documentURL: URL) {
         guard documentURL.isFileURL, documentURL.host == nil || documentURL.host == "" || documentURL.host == "localhost" else { return nil }
         switch documentURL.pathExtension.lowercased() {

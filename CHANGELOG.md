@@ -1,5 +1,11 @@
 # Changelog
 
+## Office Cursor preview — build 59
+
+- When idle, the controller follows Word or PowerPoint activation. It keeps unsubmitted instructions and active work in their current editor. Word retains the selected document until the user binds a new one.
+- Returning users start in the menu bar. An existing PowerPoint session preference arms foreground discovery. A saved model connection alone does not start PowerPoint inference.
+- The PowerPoint worker waits for filesystem notifications in the background and the hidden preview wakes for commands. Foreground verification, writeback and checkpointing retain their existing guards.
+
 ## Office Cursor preview — build 58
 
 - Check only the selected editor’s dependencies in the app and diagnostic CLI. The Word check verifies Microsoft Word, its native bridge, prompt, schema and model configuration without starting Python or probing LibreOffice.

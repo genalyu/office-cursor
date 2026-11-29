@@ -2,7 +2,7 @@
 """Place a model-authored DrawingML shape into a disposable PPTX for preview."""
 import argparse
 import base64
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from contextvars import ContextVar, copy_context
 from concurrent.futures import ThreadPoolExecutor
 import fcntl
@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import posixpath
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -1588,6 +1589,30 @@ def instruction_text(request, source, state):
     return request["text"].strip()
 
 
+def wait_for_powerpoint(control):
+    """Sleep until the controller removes its background marker or stops the session."""
+    if control is None:
+        return True
+    background = control / "powerpoint-background"
+    stop = control / "stop"
+    if not background.exists():
+        return not stop.exists()
+    phase("待切回")
+    descriptor = os.open(control, os.O_RDONLY)
+    try:
+        with closing(select.kqueue()) as queue:
+            changes = select.kevent(descriptor, filter=select.KQ_FILTER_VNODE,
+                                    flags=select.KQ_EV_ADD | select.KQ_EV_CLEAR,
+                                    fflags=select.KQ_NOTE_WRITE | select.KQ_NOTE_DELETE | select.KQ_NOTE_RENAME)
+            queue.control([changes], 0, 0)
+            # Check after registration so a foreground or stop event cannot be lost.
+            while background.exists() and not stop.exists():
+                queue.control(None, 1)
+            return control.is_dir() and not stop.exists()
+    finally:
+        os.close(descriptor)
+
+
 def watch_preview(source, destination, session_canvas=None, references=(), include_page=False, api=None, instruction=None):
     """Wait for a settled object edit in this open document, then render one current proposal."""
     watch_started = time.monotonic()
@@ -1597,12 +1622,18 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
     script = resources / "OfficeCursor_MacIntegration.bundle/snapshot.js"
     if not script.is_file():
         script = resources.parent / "Sources/MacIntegration/Resources/snapshot.js"
+    control_path = os.environ.get("PPT_CURSOR_CONTROL_DIRECTORY")
+    control = Path(control_path) if control_path else None
+    background = control / "powerpoint-background" if control else None
     timed_out = False
     deferred_since = None
     reported_wait = False
 
     def capture():
         nonlocal timed_out, deferred_since, reported_wait, capture_seconds
+        if background is not None and background.exists():
+            timed_out = False
+            return "deferred"
         capture_started = time.monotonic()
         try:
             data = subprocess.check_output(["/usr/bin/osascript", "-l", "JavaScript", str(script), "settled"], timeout=20,
@@ -1654,11 +1685,9 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
     with tempfile.TemporaryDirectory(dir=destination.parent) as directory, render_workspace(Path(directory)):
         scratch = Path(directory)
         while True:
-            control = os.environ.get("PPT_CURSOR_CONTROL_DIRECTORY")
-            if control and (Path(control) / "stop").exists():
+            if not wait_for_powerpoint(control):
                 return
-            # Writeback already confirmed this snapshot. Start the follow-up even if
-            # PowerPoint loses focus; only display it after a fresh foreground check.
+            # Keep the accepted snapshot for the follow-up when editing resumes.
             following_acceptance = queued_acceptance is not None
             state = queued_acceptance if following_acceptance else capture()
             queued_acceptance = None
@@ -1817,6 +1846,11 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                     reads_before_confirmation = capture_seconds
                     confirmed = capture()
                     while confirmed == "deferred":
+                        if background is not None and background.exists():
+                            if not wait_for_powerpoint(control):
+                                return
+                            confirmed = capture()
+                            continue
                         phase("读取失败" if timed_out else "待切回")
                         time.sleep(0.5)
                         confirmed = capture()

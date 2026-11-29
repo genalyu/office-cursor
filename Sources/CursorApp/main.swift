@@ -28,6 +28,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             self.message(document + " · 请核对修改")
             self.setup.showWordPreview(before: edit.before, after: edit.after, summary: summary)
         case .accepted(let instruction):
+            UserDefaults.standard.set(true, forKey: "hasUsedWord")
             self.setup.clearInstruction(ifMatching: instruction)
         case .finishedWrite:
             if self.terminationPending { NSApp.reply(toApplicationShouldTerminate: true) }
@@ -56,15 +57,28 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func showHost(_ target: OfficeHost) {
+    private func showHost(_ target: OfficeHost, userSelected: Bool = true) {
         host = target
         wordBinding = UUID()
-        wordDocument = nil
         setup.setWordMode(target == .word)
-        setPhase(.paused)
-        message(target == .word ? "选择正文段落，然后生成建议。" : "打开本地 PPTX 后开始预测。")
+        if target == .word {
+            setPhase(wordDocument == nil ? .document : .ready)
+            message(wordDocument == nil ? "点击「选择当前文稿」以开始 Word 编辑。" : "请核对已选择的 Word 文稿，然后生成建议。")
+            if userSelected { bindWordDocument() }
+        } else {
+            setPhase(awaitingDocument ? .document : .paused)
+            message(awaitingDocument ? "等待 PowerPoint 前台文稿。" : "打开本地 PPTX 后开始预测。")
+        }
         updateSessionControls()
-        if target == .word { bindWordDocument() }
+    }
+
+    private func followIdleEditor(_ editor: OfficeHost?) {
+        guard let editor, editor != host, [.paused, .document, .ready].contains(phase),
+              nativeProcess == nil, !wordSession.active, !monitoring, !applying,
+              locationRequest == nil, documentLookup == nil, !connectingModel, modelLookup == nil,
+              !terminationPending, setup.requestedInstruction.isEmpty, imageImport == nil, images.isEmpty else { return }
+        // A foreground change selects the editor only. Word keeps its explicit document binding.
+        showHost(editor, userSelected: false)
     }
 
     private func bindWordDocument() {
@@ -95,6 +109,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func generateWord(_ instruction: String) {
         guard !wordSession.writing, !connectingModel, modelLookup == nil else { return }
         guard let wordDocument else { bindWordDocument(); return }
+        awaitingDocument = false
         if let api { wordSession.start(WordAPIPredictor(settings: api), document: wordDocument, instruction: instruction) }
         else if !ModelSettings.hasSavedConnection, let cli = CodexInstallation.executable() {
             wordSession.start(WordAPIPredictor(executable: cli), document: wordDocument, instruction: instruction)
@@ -142,6 +157,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private lazy var shortcut = AcceptShortcut { [weak self] in self?.accept() }
     private var timer: Timer?
     private var observer: NSObjectProtocol?
+    private var terminationObserver: NSObjectProtocol?
     private var dragMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -183,13 +199,19 @@ final class Controller: NSObject, NSApplicationDelegate {
         let settings = menu.insertItem(withTitle: "打开控制窗口…", action: #selector(openSetup), keyEquivalent: "", at: 1)
         settings.target = self
         item.menu = menu
+        let initialEditor = OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         setPhase(.read)
-        openSetup()
-        restoreModelConnection()
+        if !UserDefaults.standard.bool(forKey: "hasStartedSession") && !UserDefaults.standard.bool(forKey: "hasUsedWord") && !ModelSettings.hasSavedConnection {
+            openSetup()
+        }
+        restoreModelConnection(initialEditor: initialEditor)
         updateTimer()
         observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
                                                                      object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
+            let editor = OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+            self.followIdleEditor(editor)
+            if let directory = self.nativeDirectory { self.updateWorkerFocus(in: directory) }
             self.updateTimer()
             if self.frontmost {
                 if self.awaitingDocument { self.checkForDocument() }
@@ -208,9 +230,43 @@ final class Controller: NSObject, NSApplicationDelegate {
             self.hiddenSuggestion = ready
             self.waiting = interrupted
         }
+        terminationObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification,
+                                                                                object: nil, queue: .main) { [weak self] event in
+            guard let self, let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  let editor = OfficeHost(bundleIdentifier: app.bundleIdentifier), self.host == editor else { return }
+            self.editorDidQuit(editor)
+        }
     }
 
-    private func restoreModelConnection() {
+    private func editorDidQuit(_ editor: OfficeHost) {
+        guard !terminationPending, !stoppingNativeSession else { return }
+        if editor == .word {
+            wordBinding = UUID()
+            wordDocument = nil
+            wordSession.stop()
+            if wordSession.writing { return }
+            setPhase(.document)
+            message("在 Word 打开 DOCX 后，点击「选择当前文稿」。")
+        } else if nativeProcess != nil {
+            stopNativeSession()
+            afterNativeStop = { [weak self] in
+                guard let self else { return }
+                self.awaitingDocument = true
+                self.setPhase(.document)
+                self.followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
+                self.updateSessionControls()
+                self.checkForDocument()
+            }
+            return
+        } else if awaitingDocument {
+            documentLookup = nil
+            setPhase(.document)
+        }
+        followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
+        updateSessionControls()
+    }
+
+    private func restoreModelConnection(initialEditor: OfficeHost?) {
         let request = UUID()
         modelLookup = request
         message("正在读取已保存的模型连接…")
@@ -226,9 +282,19 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.message("原密钥需要系统授权：打开模型连接，密钥留空并保存即可沿用")
                 } else if CommandLine.arguments.contains("--start-editing") {
                     self.startEditing()
-                } else if restored != nil || UserDefaults.standard.bool(forKey: "hasStartedSession") {
-                    self.awaitCurrentDocument()
-                } else { self.setPhase(.paused); self.message("配置模型后点击开始预测") }
+                } else {
+                    self.awaitingDocument = UserDefaults.standard.bool(forKey: "hasStartedSession")
+                    self.setPhase(self.awaitingDocument ? .document : .paused)
+                    let front = NSWorkspace.shared.frontmostApplication
+                    let editor = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+                        ? initialEditor : OfficeHost(bundleIdentifier: front?.bundleIdentifier)
+                    self.followIdleEditor(editor)
+                    if self.host == .powerPoint {
+                        self.message(self.awaitingDocument ? "等待 PowerPoint 前台文稿。" : "选择文稿后点击开始预测。")
+                        self.checkForDocument()
+                    }
+                    self.updateSessionControls()
+                }
             }
         }
     }
@@ -239,13 +305,14 @@ final class Controller: NSObject, NSApplicationDelegate {
         awaitingDocument = true
         setPhase(.document)
         updateSessionControls()
-        checkForDocument()
+        checkForDocument(userRequested: true)
     }
 
-    private func checkForDocument() {
-        guard awaitingDocument, documentLookup == nil, nativeProcess == nil else { return }
+    private func checkForDocument(userRequested: Bool = false) {
+        guard host == .powerPoint, awaitingDocument, documentLookup == nil, nativeProcess == nil,
+              frontmost || userRequested else { return }
         if !NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.Powerpoint").isEmpty {
-            openNativeSession()
+            openNativeSession(userRequested: userRequested)
         } else {
             message("请在 PowerPoint 中打开本地 PPTX")
         }
@@ -257,7 +324,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         startNativeSession(document)
     }
 
-    @objc private func openNativeSession() {
+    private func openNativeSession(userRequested: Bool) {
         guard nativeProcess == nil else { message("开放式预测已启动，可从菜单停止"); return }
         guard documentLookup == nil else { return }
         let request = UUID()
@@ -273,6 +340,11 @@ final class Controller: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 guard self.documentLookup == request else { return }
                 self.documentLookup = nil
+                guard self.frontmost || (userRequested && NSApp.isActive) else {
+                    self.setPhase(.document)
+                    self.followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
+                    return
+                }
                 switch result {
                 case .success(let document?):
                     self.startNativeSession(document)
@@ -301,6 +373,16 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard chooser.runModal() == .OK, let document = chooser.url else { return }
         followsActiveDocument = false
         startNativeSession(document)
+    }
+
+    private func updateWorkerFocus(in directory: URL) {
+        let marker = directory.appendingPathComponent("powerpoint-background")
+        // The native reader still checks focus if it changes after this notification.
+        if frontmost {
+            if FileManager.default.fileExists(atPath: marker.path) { try? FileManager.default.removeItem(at: marker) }
+        } else if !FileManager.default.fileExists(atPath: marker.path) {
+            FileManager.default.createFile(atPath: marker.path, contents: Data())
+        }
     }
 
     private func startNativeSession(_ document: URL, instruction: NativeEditInstruction? = nil) {
@@ -359,6 +441,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             let output = Pipe()
             process.standardOutput = output
             process.standardError = output
+            updateWorkerFocus(in: session)
             try process.run()
             if monitoring || locationRequest != nil { toggleMonitoring() }
             nativeDocument = document
@@ -485,7 +568,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func updateSessionControls() {
-        let active = (host == .word && wordSession.active) || nativeProcess != nil || awaitingDocument || documentLookup != nil || monitoring
+        let active = host == .word ? wordSession.active : nativeProcess != nil || awaitingDocument || documentLookup != nil || monitoring
         toggle.title = active ? "暂停预测" : "开始预测"
         setup.setRunning(active, canRetry: host == .word || nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? "模型密钥待授权" : "Codex CLI"), document: host == .word ? wordDocument?.lastPathComponent : nativeDocument?.lastPathComponent)
         setup.setConnecting(connectingModel)

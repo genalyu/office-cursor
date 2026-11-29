@@ -79,6 +79,7 @@ enum StagedPreview {
         var submission = StagedSubmission.ready
         weak var feedbackPanel: SuggestionPanel?
         weak var activeShortcut: AcceptShortcut?
+        weak var activity: PreviewActivityMonitor?
         func matchesPage(_ current: PowerPointWindow) -> Bool {
             current.id == window.id && current.frame == displayedWindow.frame &&
                 locate(current) == displayedPage
@@ -131,6 +132,7 @@ enum StagedPreview {
                         submission = .ready
                         panel.orderFrontRegardless()
                         feedbackPanel?.orderFrontRegardless()
+                        activity?.recheckCommands()
                     }
                 }
                 return
@@ -159,6 +161,7 @@ enum StagedPreview {
                         print("PPT_CURSOR_PHASE=操作失败")
                         fflush(stdout)
                         feedbackPanel?.showStatus(error.localizedDescription, finished: true)
+                        activity?.recheckCommands()
                         FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
                     }
                 }
@@ -238,15 +241,9 @@ enum StagedPreview {
             controls.orderOut(nil)
             trace("suspended: " + reason)
         }
-        let focusObserver = workspaceEvents.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
-                                                       object: nil, queue: .main) { _ in
-            guard submission.canAccept, !powerpoint.isActive else { return }
-            suspendPreview("application switch")
-        }
-        defer { workspaceEvents.removeObserver(focusObserver) }
         var reading = false
         var nextVerification = Date.distantPast
-        let timer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { _ in
+        let monitor = PreviewActivityMonitor(directory: controlDirectory) {
             // A failed proposal cannot be applied twice, but retry/dismiss must still
             // release this child so the worker can continue. Never interrupt a write.
             guard submission.canHandleCommands else { return }
@@ -324,7 +321,18 @@ enum StagedPreview {
                 }
             }
         }
-        defer { shortcut.disable(); timer.invalidate(); controls.orderOut(nil); panel.orderOut(nil) }
+        activity = monitor
+        let focusObserver = workspaceEvents.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
+                                                       object: nil, queue: .main) { _ in
+            monitor.setForeground(powerpoint.isActive)
+        }
+        monitor.setForeground(powerpoint.isActive)
+        defer {
+            workspaceEvents.removeObserver(focusObserver)
+            shortcut.disable()
+            controls.orderOut(nil)
+            panel.orderOut(nil)
+        }
         app.run()
     }
 }

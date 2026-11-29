@@ -1,6 +1,9 @@
 """Read failures stay distinct from model faults and never start stale inference."""
 import importlib.util
 import json
+import multiprocessing
+import os
+import time
 from pathlib import Path
 import subprocess
 import tempfile
@@ -10,6 +13,24 @@ from unittest.mock import patch
 spec=importlib.util.spec_from_file_location('staging',Path(__file__).with_name('stage-drawing.py'))
 staging=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(staging)
+
+
+def watch_with_fixture_reader(folder, events):
+    root = Path(folder)
+    os.environ["PPT_CURSOR_CONTROL_DIRECTORY"] = folder
+
+    def capture(*args, **kwargs):
+        events.send("read")
+        raise StopIteration
+
+    try:
+        with patch.object(staging, "phase", side_effect=events.send), \
+             patch.object(staging.subprocess, "check_output", side_effect=capture), \
+             patch.object(staging, "predict_preview", side_effect=AssertionError("unexpected prediction")):
+            staging.watch_preview(root / "test.pptx", root / "preview")
+    except StopIteration:
+        pass
+    events.close()
 
 
 class DocumentReadTests(unittest.TestCase):
@@ -27,6 +48,40 @@ class DocumentReadTests(unittest.TestCase):
                 self.assertIn('PowerPoint',str(caught.exception))
                 self.assertNotIn('/Users/private',str(caught.exception))
                 model.assert_not_called()
+
+    def test_background_worker_wakes_only_for_foreground_or_stop(self):
+        context = multiprocessing.get_context("spawn")
+        for stop in (False, True):
+            with self.subTest(stop=stop), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                marker = root / "powerpoint-background"
+                marker.touch()
+                receive, send = context.Pipe(duplex=False)
+                worker = context.Process(target=watch_with_fixture_reader, args=(folder, send))
+                worker.start()
+                send.close()
+                try:
+                    self.assertTrue(receive.poll(8))
+                    self.assertEqual(receive.recv(), "待切回")
+                    (root / "retry").touch()
+                    self.assertFalse(receive.poll(0.65), "Launched a reader while backgrounded")
+                    resumed = time.monotonic()
+                    if stop:
+                        (root / "stop").touch()
+                    else:
+                        marker.unlink()
+                        self.assertTrue(receive.poll(3))
+                        self.assertEqual(receive.recv(), "read")
+                        print(f"Foreground signal to fixture read notification: {(time.monotonic() - resumed) * 1000:.2f} ms")
+                    worker.join(3)
+                    self.assertEqual(worker.exitcode, 0)
+                    with self.assertRaises(EOFError):
+                        receive.recv()
+                finally:
+                    if worker.is_alive():
+                        worker.kill()
+                        worker.join()
+                    receive.close()
 
     def test_timeout_shows_read_failure_then_recovers(self):
         errors=[subprocess.TimeoutExpired(['reader'],20),
