@@ -6,8 +6,8 @@ if [ -n "${PPT_CURSOR_NOTARY_PROFILE:-}" ] && [ -z "${PPT_CURSOR_SIGN_IDENTITY:-
     exit 1
 fi
 ./Scripts/build-app.sh
-app="dist/PPT Cursor.app"
-name="PPT-Cursor-macOS-$(uname -m).zip"
+app="dist/Office Cursor.app"
+name="office-cursor-macOS-$(uname -m).zip"
 temp=$(mktemp -d)
 trap 'rm -rf "$temp"' EXIT
 ditto -c -k --keepParent "$app" "$temp/$name"
@@ -18,15 +18,15 @@ if [ -n "${PPT_CURSOR_NOTARY_PROFILE:-}" ]; then
     ditto -c -k --keepParent "$app" "$temp/$name"
 fi
 ditto -x -k "$temp/$name" "$temp/unpacked"
-copy="$temp/unpacked/PPT Cursor.app"
+copy="$temp/unpacked/Office Cursor.app"
 codesign --verify --deep --strict "$copy"
 if [ -n "${PPT_CURSOR_NOTARY_PROFILE:-}" ]; then
     xcrun stapler validate "$copy"
     spctl --assess --type execute "$copy"
 fi
-test -x "$copy/Contents/MacOS/PPTCursor"
+test -x "$copy/Contents/MacOS/OfficeCursor"
 for module in CursorCore MacIntegration; do
-    test -d "$copy/Contents/Resources/PPTCursor_${module}.bundle"
+    test -d "$copy/Contents/Resources/OfficeCursor_${module}.bundle"
 done
 for resource in stage-drawing.py web_assets.py shape_inserts.py; do
     cmp "Scripts/$resource" "$copy/Contents/Resources/$resource"

@@ -38,9 +38,11 @@ public struct WordPrediction: Codable, Equatable, Sendable {
 }
 
 public struct WordAPIPredictor {
-    private let client: StructuredModelClient
+    private enum Provider { case api(StructuredModelClient), cli(URL) }
+    private let provider: Provider
+    public init(executable: URL) { provider = .cli(executable) }
     public init(settings: APISettings, session: URLSession = .shared) {
-        client = StructuredModelClient(settings: settings, session: session)
+        provider = .api(StructuredModelClient(settings: settings, session: session))
     }
     public func predict(_ context: WordContext, run: PredictionRun = PredictionRun()) throws -> WordPrediction {
         guard context.current.protection == "no document protection", !context.current.trackRevisions,
@@ -49,9 +51,15 @@ public struct WordAPIPredictor {
         }
         let schema = ResourcesBundle.value.url(forResource: "word-schema", withExtension: "json")!
         let instructions = ResourcesBundle.value.url(forResource: "word-predict", withExtension: "txt")!
-        let output = try client.complete(instructions: String(contentsOf: instructions, encoding: .utf8),
-            text: String(decoding: JSONEncoder().encode(context), as: UTF8.self),
-            schemaData: Data(contentsOf: schema), name: "word_prediction", run: run)
+        let prompt = try String(contentsOf: instructions, encoding: .utf8)
+        let text = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
+        let output: Data
+        switch provider {
+        case .api(let client):
+            output = try client.complete(instructions: prompt, text: text, schemaData: Data(contentsOf: schema), name: "word_prediction", run: run)
+        case .cli(let executable):
+            output = try StructuredCLI.complete(executable: executable, request: prompt + "\n" + text, schema: schema, run: run)
+        }
         return try WordPrediction.read(output, for: context.current)
     }
 }

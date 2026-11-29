@@ -1,4 +1,4 @@
-# PPT Cursor for Mac
+# Office Cursor for Mac
 
 在 PowerPoint 中预览下一步编辑，确认后用快捷键采纳。支持移动、缩放、旋转、文本和部分原生图形修改，以及素材插入。macOS 菜单栏应用，MIT 开源。
 
@@ -18,17 +18,17 @@ python3 -m venv .venv
 pip install -r requirements.txt
 ./Scripts/check-environment.sh
 ./Scripts/build-app.sh
-open "dist/PPT Cursor.app"
+open "dist/Office Cursor.app"
 ```
 
 从 Finder 启动本地 `dist` 中的源码构建时，会优先查找项目的 `.venv`；也会检查 PATH、Homebrew 和常见 Python 安装位置。将应用移至其他目录后，请确保常见安装位置中存在带 Pillow 的 Python。无需为几何预览启动 LibreOffice，但完整渲染及截图输入仍需要它，应用会在启动时检查安装。
 
-[发布记录](https://github.com/genalyu/ppt-cursor/releases)列出每版修复；请使用项目首页推荐的已验证版本。测试包使用临时签名，尚未 Apple 公证。
+[发布记录](https://github.com/genalyu/office-cursor/releases)列出每版修复；请使用项目首页推荐的已验证版本。测试包使用临时签名，尚未 Apple 公证。
 
 ## 使用流程
 
 1. 在 PowerPoint 普通视图打开并保存一个本地 `.pptx`。可先使用仓库中的 `Examples/Tab-Demo.pptx` 副本。
-2. 打开 PPT Cursor 的控制窗口，在「模型连接…」选择服务商、填写模型和密钥。密钥保存在此 Mac 的钥匙串，重启后保留；切换到 Codex CLI 不会删除钥匙串中的 API 密钥。
+2. 打开 Office Cursor 的控制窗口，在「模型连接…」选择服务商、填写模型和密钥。密钥保存在此 Mac 的钥匙串，重启后保留；切换到 Codex CLI 不会删除钥匙串中的 API 密钥。
 3. 点击「开始预测」，然后切回 PowerPoint。已有连接或曾启动过会话的用户，后续启动应用会自动等候文稿。macOS 可能提示允许应用自动化控制 PowerPoint。
 4. 编辑并松开鼠标，查看建议。对象编辑时默认按 **Tab** 采纳；编辑文本时使用 **⌥⌘Return**。快捷键冲突时以面板提示为准，也可点击「采纳」或使用菜单。所有写入前都会再次核对文稿与页面状态。
 5. 「忽略」关闭本条建议并继续寻找其他建议。「暂停预测」停止会话和快捷键。「重新预测」主动重试当前页。采纳成功后会继续生成下一条建议，没有次数上限。
@@ -129,4 +129,4 @@ python3 Scripts/test-fast-preview.py --benchmark
 
 `Scripts/package-mac.sh` 生成 ZIP 和 SHA-256。发布者可配置 `PPT_CURSOR_SIGN_IDENTITY` 与 `PPT_CURSOR_NOTARY_PROFILE` 完成 Developer ID 签名、公证。`Scripts/publish-mac.sh` 会发布 GitHub release，仅在准备好公开发布时执行。
 
-MIT License · [源代码](https://github.com/genalyu/ppt-cursor)
+MIT License · [源代码](https://github.com/genalyu/office-cursor)

@@ -18,7 +18,7 @@ if not FONT.is_file():
     raise SystemExit('Set PPT_CURSOR_VIDEO_FONT to an installed TrueType font.')
 
 SCENES = [
-    ('process-00.png', 'PPT Cursor', 'Your next slide edit.\nMade together.', 'An open-source companion\nfor PowerPoint on macOS.', 5),
+    ('process-00.png', 'Office Cursor', 'Your next slide edit.\nMade together.', 'An open-source companion\nfor PowerPoint on macOS.', 5),
     ('process-00.png', '01 / YOU EDIT', 'Start where\nyou already work.', 'This public test slide has\nthree editable text boxes.\nNo prompt or upload required.', 6),
     ('process-01.png', '02 / AI SUGGESTS', 'Make the\nnext step visible.', 'The model proposes two arrows.\nReview first. Accept when ready.', 6),
     ('process-02.png', '03 / CONTINUE', 'One accepted edit.\nThen the next.', 'The next real suggestion adds\nnumbered steps to the process.', 6),
@@ -29,7 +29,7 @@ SCENES = [
     ('request-after.png', '08 / YOUR REQUEST', 'The exact words.\nThe same styling.', 'The requested text was changed\nand accepted in PowerPoint.\nAutomatic suggestions continued.', 6),
     ('solar-before.png', '09 / FIND A REAL IMAGE', 'No image upload\nrequired.', 'The model chooses search terms\nfrom the solar-energy slide.', 6),
     ('solar-after.png', '10 / WEB ASSETS', 'Search. Review.\nInsert.', 'A Commons public-domain photo\nwas inserted into PowerPoint.\nSource and credit stayed attached.', 8),
-    ('process-05.png', 'PPT CURSOR / OPEN SOURCE', 'Your slides.\nYour final say.', 'macOS preview / MIT\ngithub.com/genalyu/ppt-cursor\nSetup and limitations in README.', 6),
+    ('process-05.png', 'PPT CURSOR / OPEN SOURCE', 'Your slides.\nYour final say.', 'macOS preview / MIT\ngithub.com/genalyu/office-cursor\nSetup and limitations in README.', 6),
 ]
 
 

@@ -142,40 +142,9 @@ public struct Predictor: Sendable {
     public init(executable: URL) { self.executable = executable }
 
     public func predict(_ context: EditContext, images: [ReferenceImage] = [], currentPage: Data? = nil, run: PredictionRun = PredictionRun()) throws -> Prediction {
-        let fm = FileManager.default
-        let dir = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try fm.createDirectory(at: dir, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-        defer { try? fm.removeItem(at: dir) }
-        let result = dir.appendingPathComponent("response.json")
-        let process = Process()
-        process.executableURL = executable
-        process.currentDirectoryURL = dir
-        process.arguments = ["exec", "--ephemeral", "--skip-git-repo-check", "--sandbox", "read-only",
-                             "--output-schema", PredictionInput.schema.path, "--output-last-message", result.path, "-"]
-        var attachments: [String] = []
-        if let currentPage {
-            let pageURL = dir.appendingPathComponent("current-page.png")
-            try currentPage.write(to: pageURL)
-            attachments += ["--image", pageURL.path]
-        }
-        for (index, image) in images.enumerated() {
-            let url = dir.appendingPathComponent("reference-\(index).png")
-            try image.thumbnail.write(to: url)
-            attachments += ["--image", url.path]
-        }
-        process.arguments?.insert(contentsOf: attachments, at: 1)
-        let input = dir.appendingPathComponent("input")
-        let request = try PredictionInput.instructions() + "\n" +
-            PredictionInput.context(context, images: images, hasPage: currentPage != nil)
-        try Data(request.utf8).write(to: input)
-        let handle = try FileHandle(forReadingFrom: input)
-        defer { try? handle.close() }
-        process.standardInput = handle
-        process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
-        try run.execute(process)
-        guard process.terminationStatus == 0 else { throw PredictionError.cliFailed(process.terminationStatus) }
-        guard fm.fileExists(atPath: result.path) else { throw PredictionError.missingResult }
-        return try Prediction.read(Data(contentsOf: result), for: context.current, images: images)
+        let request = try PredictionInput.instructions() + "\n" + PredictionInput.context(context, images: images, hasPage: currentPage != nil)
+        let data = try StructuredCLI.complete(executable: executable, request: request, schema: PredictionInput.schema,
+                                              currentPage: currentPage, images: images.map(\.thumbnail), run: run)
+        return try Prediction.read(data, for: context.current, images: images)
     }
 }

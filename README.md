@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="docs/media/hero.svg" alt="PPT Cursor — 你编辑，AI 接着想。先预览，再采纳。" width="100%" />
+  <img src="docs/media/hero.svg" alt="Office Cursor — 你编辑，AI 接着想。先预览，再采纳。" width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/genalyu/ppt-cursor/actions/workflows/preview.yml"><img src="https://github.com/genalyu/ppt-cursor/actions/workflows/preview.yml/badge.svg" alt="Build and tests" /></a>
+  <a href="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml"><img src="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml/badge.svg" alt="Build and tests" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-138c85" alt="MIT License" /></a>
   <img src="https://img.shields.io/badge/macOS-13%2B-263c50" alt="macOS 13 or later" />
   <img src="https://img.shields.io/badge/status-preview-e9aa4b" alt="Preview" />
@@ -11,10 +11,12 @@
 
 <p align="center">
   简体中文 · <a href="README_EN.md">English</a><br />
-  <a href="https://genalyu.github.io/ppt-cursor/">在线演示</a> · <a href="#开始使用">开始使用</a> · <a href="docs/USER-GUIDE.zh-CN.md">使用指南</a> · <a href="docs/PRODUCT-PLAN.md">路线图</a> · <a href="CONTRIBUTING.md">参与贡献</a>
+  <a href="https://genalyu.github.io/office-cursor/">在线演示</a> · <a href="#开始使用">开始使用</a> · <a href="docs/USER-GUIDE.zh-CN.md">使用指南</a> · <a href="docs/PRODUCT-PLAN.md">路线图</a> · <a href="CONTRIBUTING.md">参与贡献</a>
 </p>
 
-**PPT Cursor 是住在 PowerPoint 旁边的开源 AI 编辑助手。** 你继续编辑熟悉的 PPTX，AI 根据当前页和最近改动提出下一步建议。先看预览，再按 Tab 或点击采纳；文字编辑时可用 ⌥⌘Return。
+**项目已更名为 Office Cursor（office-cursor）。** 当前可下载的第 55 版支持 PowerPoint，解压后的应用名为 `PPT Cursor.app`。Word 支持正在[联合版开发分支](https://github.com/genalyu/office-cursor/pull/1)中集成。
+
+**Office Cursor 是住在 PowerPoint 旁边的开源 AI 编辑助手。** 你继续编辑熟悉的 PPTX，AI 根据当前页和最近改动提出下一步建议。先看预览，再按 Tab 或点击采纳；文字编辑时可用 ⌥⌘Return。
 
 你负责方向与判断，AI 帮你接着做。每次写入前重新核对当前页，避免把过时的建议应用到新内容。
 
@@ -22,11 +24,11 @@
 
 ## 看看协作过程
 
-[18 秒项目介绍](https://genalyu.github.io/ppt-cursor/#promo) · [74 秒演示回放](https://genalyu.github.io/ppt-cursor/#demo) · [字幕与素材来源](docs/media/README.md)
+[18 秒项目介绍](https://genalyu.github.io/office-cursor/#promo) · [74 秒演示回放](https://genalyu.github.io/office-cursor/#demo) · [字幕与素材来源](docs/media/README.md)
 
 下面是本次真实模型输出的剪辑回放，包含五轮连续采纳、按明确要求修改文字，以及自主搜索配图。**不是实时录屏；播放时长不代表响应速度。**
 
-[![PPT Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/ppt-cursor/#demo)
+[![Office Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/office-cursor/#demo)
 
 ### 真实界面
 
@@ -34,11 +36,11 @@
 
 <table><tr><td width="33%"><a href="docs/media/source/native-review.png"><img src="docs/media/source/native-review.png" alt="真实控制窗口：自动搜图后的预览、采纳与素材来源" /></a></td><td width="67%"><a href="docs/media/source/native-accepted.png"><img src="docs/media/source/native-accepted.png" alt="真实 PowerPoint：太阳能电站照片已插入，原有流程图保持可编辑" /></a></td></tr></table>
 
-[24 秒原生界面导览](https://genalyu.github.io/ppt-cursor/#native)使用这次实测的窗口截图剪辑，**不是连续录屏，也不用于测速**。演示页可直接播放、切换视频或下载 MP4。[截图、版本与素材说明](docs/media/README.md)。
+[24 秒原生界面导览](https://genalyu.github.io/office-cursor/#native)使用这次实测的窗口截图剪辑，**不是连续录屏，也不用于测速**。演示页可直接播放、切换视频或下载 MP4。[截图、版本与素材说明](docs/media/README.md)。
 
 ## 可以一起做什么
 
-| 场景 | PPT Cursor 的工作方式 |
+| 场景 | Office Cursor 的工作方式 |
 | --- | --- |
 | 说清怎么改 | 在「本次修改要求」输入具体目标，针对当前页生成一条建议；预览确认后采纳 |
 | 完成布局 | 移动、缩放、旋转；纯几何修改采用快速示意预览 |
@@ -54,7 +56,7 @@
 
 ### 下载预览版
 
-[下载 v0.1.0-preview.55 · Apple Silicon](https://github.com/genalyu/ppt-cursor/releases/download/v0.1.0-preview.55/PPT-Cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/ppt-cursor/releases/tag/v0.1.0-preview.55)
+[下载 v0.1.0-preview.55 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.55/PPT-Cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.55)
 
 解压后打开 `PPT Cursor.app`。仍需本机 PowerPoint、Python 3 + Pillow 和 LibreOffice；模型连接在应用内配置。安装后可点「环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
 
@@ -63,17 +65,17 @@
 环境：macOS 13+、Xcode Command Line Tools（Swift 5.9+）、Python 3、Microsoft PowerPoint、LibreOffice。
 
 ```sh
-git clone https://github.com/genalyu/ppt-cursor.git
-cd ppt-cursor
+git clone https://github.com/genalyu/office-cursor.git
+cd office-cursor
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
 ./Scripts/check-environment.sh
 ./Scripts/build-app.sh
-open "dist/PPT Cursor.app"
+open "dist/Office Cursor.app"
 ```
 
-[其他版本](https://github.com/genalyu/ppt-cursor/releases)。核对 release 说明中的提交、架构和依赖。本地源码构建会优先使用项目 `.venv`，移动应用后需确保常见 Python 安装位置中有 Pillow。
+[其他版本](https://github.com/genalyu/office-cursor/releases)。核对 release 说明中的提交、架构和依赖。本地源码构建会优先使用项目 `.venv`，移动应用后需确保常见 Python 安装位置中有 Pillow。
 
 ### 第一条建议
 
@@ -120,4 +122,4 @@ open "dist/PPT Cursor.app"
 python3 Scripts/test-fast-preview.py --benchmark
 ```
 
-[贡献指南](CONTRIBUTING.md) · [问题反馈](https://github.com/genalyu/ppt-cursor/issues/new/choose) · [路线图](docs/PRODUCT-PLAN.md) · [MIT License](LICENSE)
+[贡献指南](CONTRIBUTING.md) · [问题反馈](https://github.com/genalyu/office-cursor/issues/new/choose) · [路线图](docs/PRODUCT-PLAN.md) · [MIT License](LICENSE)

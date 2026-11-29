@@ -15,3 +15,7 @@ The cursor was then moved to the Chinese/emoji paragraph. A second scripted prop
 `Scripts/test-word-core.sh` covers host scope, context privacy, unsupported/changed targets, before-text matching, control-character rejection, OpenAI and Aliyun structured requests and cancelled requests. The original PPT API request/image-order/error suite also passes after transport extraction. Full regression and combined-app live tests remain required before release.
 
 The complete offline regression suite passed after adding the Word adapter and extracting shared transport. Additional host-URL and UTF-16 length bounds were checked by the focused Word suite afterward. The combined UI, real-model Word acceptance and idle/activation behavior are still implementation work, not verified product capabilities.
+
+## Combined window and native Word acceptance
+
+An isolated copy of the packaged Office Cursor app used the existing Codex CLI login on the public Word fixture. In Word mode the control window displayed both “We helps teams write clear documents.” and the proposed “We help teams write clear documents.” Clicking Accept changed the sentence in Word. Its other three paragraphs, including the Chinese and emoji text, remained equal. The request cleared and the window entered the next read automatically. The tester saved the public fixture. This run covers one real-model Word acceptance. Longer sessions and Word formatting and image support still need verification or implementation.

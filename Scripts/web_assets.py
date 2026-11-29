@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
-USER_AGENT = "PPTCursor/0.1 (https://github.com/genalyu/ppt-cursor)"
+USER_AGENT = "OfficeCursor/0.1 (https://github.com/genalyu/office-cursor)"
 HOSTS = {"commons.wikimedia.org", "upload.wikimedia.org"}
 
 

@@ -1,0 +1,129 @@
+import Foundation
+import CursorCore
+import MacIntegration
+
+/// Owned by the UI thread. A cancelled read or model reply can never publish a preview.
+final class WordSession {
+    enum Event {
+        case phase(SessionPhase, String)
+        case preview(String, WordTextEdit, String)
+        case accepted(String)
+        case finishedWrite
+    }
+
+    private let notify: (Event) -> Void
+    private var token = UUID()
+    private var run: PredictionRun?
+    private var pending: (WordSnapshot, WordPrediction)?
+    private var model: WordAPIPredictor?
+    private var instruction = ""
+    private var dismissed: [String] = []
+    private(set) var writing = false
+    private(set) var active = false
+    private var stopAfterWrite = false
+
+    init(notify: @escaping (Event) -> Void) { self.notify = notify }
+
+    func stop() {
+        if writing { stopAfterWrite = true; return }
+        token = UUID()
+        run?.cancel()
+        run = nil
+        pending = nil
+        model = nil
+        dismissed = []
+        active = false
+        notify(.phase(.paused, "已暂停"))
+    }
+
+    func start(_ model: WordAPIPredictor, instruction: String) {
+        guard !writing else { return }
+        stop()
+        self.model = model
+        self.instruction = instruction
+        generate(expected: nil)
+    }
+
+    private func generate(expected: WordSnapshot?) {
+        guard let model else { return }
+        let generation = UUID(), run = PredictionRun()
+        token = generation
+        self.run = run
+        active = true
+        let instruction = instruction, dismissed = dismissed
+        notify(.phase(.read, "正在读取 Word 当前段落…"))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { () throws -> (WordSnapshot, WordPrediction) in
+                guard let state = try WordBridge.capture() else { throw Failure.openDocument }
+                if let expected, expected != state { throw Failure.changed }
+                DispatchQueue.main.async {
+                    if self.token == generation { self.notify(.phase(.predict, "正在为当前段落生成建议…")) }
+                }
+                let prediction = try model.predict(WordContext(current: state, instruction: instruction, recentlyDismissed: dismissed), run: run)
+                guard try WordBridge.capture() == state else { throw Failure.changed }
+                return (state, prediction)
+            }
+            DispatchQueue.main.async {
+                guard self.token == generation else { return }
+                self.run = nil
+                switch result {
+                case .success(let (state, prediction)):
+                    if let edit = prediction.edits.first {
+                        self.pending = (state, prediction)
+                        self.notify(.preview(URL(fileURLWithPath: state.document).lastPathComponent, edit, prediction.summary))
+                    } else {
+                        self.active = false
+                        self.notify(.phase(.ready, prediction.summary))
+                    }
+                case .failure(let error):
+                    self.active = false
+                    self.notify(.phase(.failed, error.localizedDescription))
+                }
+            }
+        }
+    }
+
+    func dismiss() {
+        guard let (state, prediction) = pending else { return }
+        pending = nil
+        dismissed = Array((dismissed + [prediction.summary]).suffix(8))
+        generate(expected: state)
+    }
+
+    func accept() {
+        guard let (state, prediction) = pending, !writing else { return }
+        pending = nil
+        writing = true
+        notify(.phase(.apply, "正在写入 Word…"))
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try WordBridge.apply(prediction, to: state) }
+            DispatchQueue.main.async {
+                self.writing = false
+                let shouldStop = self.stopAfterWrite
+                self.stopAfterWrite = false
+                if case .success = result { self.notify(.accepted(self.instruction)) }
+                self.notify(.finishedWrite)
+                if shouldStop { self.stop(); return }
+                switch result {
+                case .success(let updated):
+                    self.instruction = ""
+                    self.dismissed = []
+                    self.generate(expected: updated)
+                case .failure(let error):
+                    self.active = false
+                    self.notify(.phase(.failed, error.localizedDescription))
+                }
+            }
+        }
+    }
+
+    private enum Failure: LocalizedError {
+        case openDocument, changed
+        var errorDescription: String? {
+            switch self {
+            case .openDocument: return "请在 Word 中打开本地 DOCX，并将光标放在正文中。"
+            case .changed: return "文稿或选区已变化，请在目标段落重新生成。"
+            }
+        }
+    }
+}

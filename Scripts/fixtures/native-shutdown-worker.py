@@ -43,7 +43,7 @@ revision = staging.file_revision(source)
 print("真实写入暂停测试：仅修改公开测试副本，不调用模型。", flush=True)
 with staging.preview_transaction() as active:
     if active:
-        binary = resources.parent / "MacOS/PPTCursor"
+        binary = resources.parent / "MacOS/OfficeCursor"
         subprocess.run([str(binary), "--show-staged-preview", str(preview)], check=True)
         accepted = preview / "accepted.json"
         if accepted.exists():

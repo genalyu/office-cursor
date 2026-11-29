@@ -109,7 +109,7 @@ final class ModelSettings: NSObject {
                     else if let key = loadKey(base), !key.isEmpty {
                         settings = APISettings(model: model, key: key, baseURL: base)
                     } else {
-                        throw NSError(domain: "PPTCursor.ModelConnection", code: 1,
+                        throw NSError(domain: "OfficeCursor.ModelConnection", code: 1,
                                       userInfo: [NSLocalizedDescriptionKey: "无法读取已保存密钥。请在系统钥匙串中允许访问，或在模型连接中填写密钥。"])
                     }
                     // Reusing an existing key needs no second Keychain write/prompt.

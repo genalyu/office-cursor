@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "PPTCursor",
+    name: "OfficeCursor",
     platforms: [.macOS(.v13)],
     products: [
         .library(name: "CursorCore", targets: ["CursorCore"]),
-        .executable(name: "PPTCursor", targets: ["CursorApp"]),
+        .executable(name: "OfficeCursor", targets: ["CursorApp"]),
         .executable(name: "ppt-preview", targets: ["CursorPreview"]),
         .executable(name: "ppt-inspect", targets: ["PPTBridge"]),
         .executable(name: "word-inspect", targets: ["WordBridgeCLI"])

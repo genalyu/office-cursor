@@ -2,10 +2,10 @@
 # Read-only local diagnostics. Does not read credentials or send network requests.
 set -u
 cd "$(dirname "$0")/.."
-app="dist/PPT Cursor.app/Contents/MacOS/PPTCursor"
+app="dist/Office Cursor.app/Contents/MacOS/OfficeCursor"
 # Older builds ignore this flag and would start the model controller.
 # Do not launch one as a supposedly key-free diagnostic.
-build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' 'dist/PPT Cursor.app/Contents/Info.plist' 2>/dev/null || true)
+build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' 'dist/Office Cursor.app/Contents/Info.plist' 2>/dev/null || true)
 case "$build" in ''|*[!0-9]*) build=0 ;; esac
 if [ -x "$app" ] && [ "$build" -ge 45 ]; then
     exec "$app" --check-environment

@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-swift build --product PPTCursor
+swift build --product OfficeCursor
 scratch=$(mktemp -d "$HOME/Library/Containers/com.microsoft.Powerpoint/Data/tmp/ppt-cursor-XXXXXX")
 name="ppt-cursor-dark-$(uuidgen).pptx"
 file="$scratch/$name"
@@ -42,4 +42,4 @@ on run argv
 end run
 APPLESCRIPT
 opened=true
-"$(swift build --show-bin-path)/PPTCursor" --check-canvas
+"$(swift build --show-bin-path)/OfficeCursor" --check-canvas

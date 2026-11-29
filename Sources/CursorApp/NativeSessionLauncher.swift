@@ -82,7 +82,7 @@ enum NativeSessionLauncher {
     static func stop(_ process: Process, completion: @escaping (Error?) -> Void = { _ in }) {
         guard process.isRunning else { DispatchQueue.main.async { completion(nil) }; return }
         guard let directory = process.environment?["PPT_CURSOR_CONTROL_DIRECTORY"] else {
-            let error = NSError(domain: "PPTCursor.Shutdown", code: 1,
+            let error = NSError(domain: "OfficeCursor.Shutdown", code: 1,
                 userInfo: [NSLocalizedDescriptionKey: "缺少会话控制目录，无法安全结束。请等待本次操作完成后重试。"])
             DispatchQueue.main.async { completion(error) }; return
         }

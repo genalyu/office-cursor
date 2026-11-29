@@ -14,6 +14,65 @@ final class Controller: NSObject, NSApplicationDelegate {
         return CodexInstallation.executable() != nil ? .cli : .missing
     }, configureModel: { [weak self] in self?.chooseModel() })
     @objc private func openEnvironment() { environmentWindow.show() }
+    private var host: OfficeHost = .powerPoint
+    private var wordDocument: String?
+    private lazy var wordSession = WordSession { [weak self] event in
+        guard let self, self.host == .word else { return }
+        switch event {
+        case .phase(let phase, let detail):
+            self.setPhase(phase)
+            self.message(detail)
+        case .preview(let document, let edit, let summary):
+            self.wordDocument = document
+            self.setPhase(.preview)
+            self.message(document + " · 请核对修改")
+            self.setup.showWordPreview(before: edit.before, after: edit.after, summary: summary)
+        case .accepted(let instruction):
+            self.setup.clearInstruction(ifMatching: instruction)
+        case .finishedWrite:
+            if self.terminationPending { NSApp.reply(toApplicationShouldTerminate: true) }
+        }
+        self.updateSessionControls()
+    }
+
+    @objc private func selectHost() {
+        let target: OfficeHost = setup.hostPicker.selectedSegment == 1 ? .word : .powerPoint
+        guard target != host else { return }
+        guard !applying, !wordSession.writing, !stoppingNativeSession, phase != .apply, !connectingModel, modelLookup == nil else {
+            setup.hostPicker.selectedSegment = host == .word ? 1 : 0
+            message("请等当前操作完成后再切换")
+            return
+        }
+        if host == .word { wordSession.stop() }
+        if monitoring { monitoring = false; invalidate() }
+        locationRequest = nil
+        if nativeProcess != nil {
+            stopNativeSession()
+            afterNativeStop = { [weak self] in self?.showHost(target) }
+        } else {
+            documentLookup = nil
+            awaitingDocument = false
+            showHost(target)
+        }
+    }
+
+    private func showHost(_ target: OfficeHost) {
+        host = target
+        wordDocument = nil
+        setup.setWordMode(target == .word)
+        setPhase(.paused)
+        message(target == .word ? "选择正文段落，然后生成建议。" : "打开本地 PPTX 后开始预测。")
+        updateSessionControls()
+    }
+
+    private func generateWord(_ instruction: String) {
+        guard !wordSession.writing, !connectingModel, modelLookup == nil else { return }
+        if let api { wordSession.start(WordAPIPredictor(settings: api), instruction: instruction) }
+        else if !ModelSettings.hasSavedConnection, let cli = CodexInstallation.executable() {
+            wordSession.start(WordAPIPredictor(executable: cli), instruction: instruction)
+        } else { setPhase(.error); message("请在模型连接中配置或解锁现有连接。") }
+    }
+
     private var documentLookup: UUID?
     private var awaitingDocument = false
     private var followsActiveDocument = true
@@ -58,10 +117,12 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var dragMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        setup.hostPicker.target = self
+        setup.hostPicker.action = #selector(selectHost)
         let mainMenu = NSMenu()
-        let applicationMenu = NSMenu(title: "PPT Cursor")
-        applicationMenu.addItem(withTitle: "退出 PPT Cursor", action: #selector(quit), keyEquivalent: "q").target = self
-        mainMenu.addItem(withTitle: "PPT Cursor", action: nil, keyEquivalent: "").submenu = applicationMenu
+        let applicationMenu = NSMenu(title: "Office Cursor")
+        applicationMenu.addItem(withTitle: "退出 Office Cursor", action: #selector(quit), keyEquivalent: "q").target = self
+        mainMenu.addItem(withTitle: "Office Cursor", action: nil, keyEquivalent: "").submenu = applicationMenu
         let editMenu = NSMenu(title: "编辑")
         for (title, selector, key) in [("撤销", "undo:", "z"), ("重做", "redo:", "Z"),
                                        ("剪切", "cut:", "x"), ("复制", "copy:", "c"),
@@ -70,14 +131,14 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         mainMenu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = editMenu
         NSApp.mainMenu = mainMenu
-        item.button?.image = NSImage(systemSymbolName: "rectangle.on.rectangle.angled", accessibilityDescription: "PPT Cursor")
-        item.button?.toolTip = "PPT Cursor"
+        item.button?.image = NSImage(systemSymbolName: "rectangle.on.rectangle.angled", accessibilityDescription: "Office Cursor")
+        item.button?.toolTip = "Office Cursor"
         let menu = NSMenu()
         menu.addItem(status)
         menu.addItem(.separator())
         for (title, action) in [("采纳当前建议", #selector(accept)),
                                 ("忽略当前建议", #selector(dismiss)), ("选择本次编辑的图片素材…", #selector(chooseImages)),
-                                ("清空图片素材", #selector(clearImages)), ("为其他文稿启动预测…", #selector(chooseNativeDocument)), ("模型连接…", #selector(chooseModel)), ("环境检查…", #selector(openEnvironment)), ("退出 PPT Cursor", #selector(quit))] {
+                                ("清空图片素材", #selector(clearImages)), ("为其他文稿启动预测…", #selector(chooseNativeDocument)), ("模型连接…", #selector(chooseModel)), ("环境检查…", #selector(openEnvironment)), ("退出 Office Cursor", #selector(quit))] {
             let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
             entry.target = self
         }
@@ -95,11 +156,16 @@ final class Controller: NSObject, NSApplicationDelegate {
         setPhase(.read)
         openSetup()
         restoreModelConnection()
-        timer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.poll() }
+        updateTimer()
         observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
                                                                      object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
-            if self.frontmost { self.poll(); return }
+            self.updateTimer()
+            if self.frontmost {
+                if self.awaitingDocument { self.checkForDocument() }
+                self.poll()
+                return
+            }
             guard self.monitoring, !self.connectingModel else { return }
             // An already submitted prediction uses an immutable snapshot. Its result
             // stays hidden until a foreground capture confirms that snapshot again.
@@ -152,7 +218,6 @@ final class Controller: NSObject, NSApplicationDelegate {
             openNativeSession()
         } else {
             message("请在 PowerPoint 中打开本地 PPTX")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.checkForDocument() }
         }
     }
 
@@ -171,7 +236,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         message("正在读取 PowerPoint 当前文稿…")
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
             guard self.documentLookup == request else { return }
-            self.message("正在读取当前文稿。如果 macOS 提示 PPT Cursor 请求控制 PowerPoint，请处理授权弹窗。")
+            self.message("正在读取当前文稿。如果 macOS 提示 Office Cursor 请求控制 PowerPoint，请处理授权弹窗。")
         }
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { try PowerPointBridge.currentDocumentURL() }
@@ -196,6 +261,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func chooseNativeDocument() {
+        guard host == .powerPoint else { message("请在 Word 中打开目标文稿并选择段落。"); return }
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         documentLookup = nil
         guard nativeProcess == nil else { message("请先停止当前开放式预测"); return }
@@ -389,9 +455,9 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func updateSessionControls() {
-        let active = nativeProcess != nil || awaitingDocument || documentLookup != nil || monitoring
+        let active = (host == .word && wordSession.active) || nativeProcess != nil || awaitingDocument || documentLookup != nil || monitoring
         toggle.title = active ? "暂停预测" : "开始预测"
-        setup.setRunning(active, canRetry: nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? "模型密钥待授权" : "Codex CLI"), document: nativeDocument?.lastPathComponent)
+        setup.setRunning(active, canRetry: host == .word || nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? "模型密钥待授权" : "Codex CLI"), document: host == .word ? wordDocument : nativeDocument?.lastPathComponent)
         setup.setConnecting(connectingModel)
         setup.setStopping(stoppingNativeSession)
         toggle.isEnabled = !stoppingNativeSession
@@ -417,6 +483,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard api != nil || !ModelSettings.hasSavedConnection else {
             setPhase(.error); message("请先在模型连接中解锁已保存的密钥"); return
         }
+        if host == .word { generateWord(text); return }
         stopNativeSession()
         if monitoring { monitoring = false; invalidate() }
         let request = UUID()
@@ -428,7 +495,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             let result = Result { () throws -> (URL, NativeEditInstruction) in
                 guard let snapshot = try PowerPointBridge.capture(),
                       let document = try PowerPointBridge.currentDocumentURL() else {
-                    throw NSError(domain: "PPTCursor.Instruction", code: 1,
+                    throw NSError(domain: "OfficeCursor.Instruction", code: 1,
                                   userInfo: [NSLocalizedDescriptionKey: "请先在 PowerPoint 中打开并保存本地 PPTX。"])
                 }
                 return (document, NativeEditInstruction(text: text, document: snapshot.document, slideID: snapshot.slideID))
@@ -450,6 +517,10 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func returnToPowerPoint() {
+        if host == .word {
+            if let app = NSRunningApplication.runningApplications(withBundleIdentifier: host.bundleIdentifier).first { setup.orderOut(nil); app.activate(options: []) }
+            else { message("请先打开 Word 文稿。") }; return
+        }
         guard let powerpoint = NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.Powerpoint").first else {
             message("请先在 PowerPoint 中打开本地 PPTX")
             return
@@ -476,6 +547,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             stopNativeSession()
             return .terminateLater
         }
+        if host == .word && wordSession.writing { terminationPending = true; wordSession.stop(); return .terminateLater }
         if applying { terminationPending = true; return .terminateLater }
         return .terminateNow
     }
@@ -502,6 +574,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func setPhase(_ next: Phase) {
+        defer { updateTimer() }
         guard next != phase else { refreshStatusTitle(); return }
         phase = next
         phaseStarted = Date()
@@ -570,6 +643,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dismiss() {
+        if host == .word { wordSession.dismiss(); return }
         if nativeProcess != nil { sendSessionCommand("dismiss-preview"); return }
         if let (state, suggestion) = pending ?? hiddenSuggestion {
             history.recordDismissal(suggestion.summary, on: state)
@@ -579,6 +653,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func toggleMonitoring() {
+        if host == .word { if wordSession.active { wordSession.stop() } else { generateWord(setup.requestedInstruction) }; return }
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         guard modelLookup == nil else { message("正在读取模型连接，请稍候"); return }
         if nativeProcess != nil || awaitingDocument || documentLookup != nil { stopNativeSession(); return }
@@ -601,6 +676,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func retryPrediction() {
+        if host == .word { generateWord(setup.requestedInstruction); return }
         guard !stoppingNativeSession else { return }
         if nativeProcess != nil {
             sendSessionCommand("retry")
@@ -620,6 +696,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard !stoppingNativeSession, phase != .apply, !applying else { message("请等当前操作完成后再切换模型。"); return }
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         guard let choice = ModelSettings.choose(current: api) else { return }
+        if host == .word { wordSession.stop() }
         modelLookup = nil
         let document = nativeDocument
         if nativeProcess != nil || awaitingDocument || documentLookup != nil { stopNativeSession() }
@@ -708,7 +785,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard locationRequest == nil else { return }
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
             openSetup()
-            message("自动定位需要屏幕录制权限。请在系统设置中允许 PPT Cursor，然后重新打开应用。")
+            message("自动定位需要屏幕录制权限。请在系统设置中允许 Office Cursor，然后重新打开应用。")
             return
         }
 
@@ -801,6 +878,22 @@ final class Controller: NSObject, NSApplicationDelegate {
                 self.images.removeAll()
                 self.startNativeSession(current)
             }
+        }
+    }
+
+    private func updateTimer() {
+        let elapsed: Bool
+        switch phase {
+        case .startup, .read, .predict, .search, .render, .apply, .stopping: elapsed = true
+        default: elapsed = false
+        }
+        let needed = elapsed || (frontmost && (monitoring || nativeProcess != nil))
+        if needed && timer == nil {
+            timer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.poll() }
+            timer?.tolerance = 0.1
+        } else if !needed {
+            timer?.invalidate()
+            timer = nil
         }
     }
 
@@ -915,7 +1008,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                     return try APIPredictor(settings: connection).predict(context, images: references, currentPage: page, run: run)
                 }
                 guard let executable = CodexInstallation.executable() else {
-                    throw NSError(domain: "PPTCursor", code: 1, userInfo: [NSLocalizedDescriptionKey: "请安装并登录 Codex CLI"])
+                    throw NSError(domain: "OfficeCursor", code: 1, userInfo: [NSLocalizedDescriptionKey: "请安装并登录 Codex CLI"])
                 }
                 return try Predictor(executable: executable).predict(context, images: references, currentPage: page, run: run)
             }
@@ -977,6 +1070,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func accept() {
+        if host == .word { wordSession.accept(); return }
         guard !stoppingNativeSession else { return }
         if nativeProcess != nil {
             guard hasNativePreview else { return }

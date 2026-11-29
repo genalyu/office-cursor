@@ -15,7 +15,7 @@ struct EnvironmentReport {
     var summary: String { missingCount == 0 ? "本机依赖已就绪" : "还有 \(missingCount) 项需要处理" }
     var text: String {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "source"
-        return (["PPT Cursor 环境检查 · build \(version)", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)", summary]
+        return (["Office Cursor 环境检查 · build \(version)", "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)", summary]
             + items.map { "\($0.title)：\($0.status.rawValue) · \($0.reportDetail)" }
             + ["模型登录、网络和服务响应未测试。摘要不包含密钥、文稿或完整本机路径。"])
             .joined(separator: "\n")
@@ -118,7 +118,7 @@ enum EnvironmentDiagnostics {
             add("预览渲染", .missing, "未找到系统图像转换工具 sips 或 pdftoppm。请查看使用指南的故障处理。")
         } else { add("预览渲染", .ready, "已找到 LibreOffice 和图像转换工具。") }
         let required = ["stage-drawing.py", "web_assets.py", "shape_inserts.py",
-                        "PPTCursor_MacIntegration.bundle/snapshot.js", "PPTCursor_CursorCore.bundle/predict.txt"]
+                        "OfficeCursor_MacIntegration.bundle/snapshot.js", "OfficeCursor_CursorCore.bundle/predict.txt"]
         let complete = resources.map { root in required.allSatisfy { exists(root.appendingPathComponent($0).path) } } ?? false
         add("应用组件", complete ? .ready : .missing,
             complete ? "预测、素材搜索、图形生成和 PowerPoint 组件齐全。"

@@ -6,7 +6,7 @@ public struct BridgeFailure: LocalizedError {
 
     static func message(forScriptError detail: String, applying: Bool) -> String {
         if detail.contains("(-1743)") {
-            return "请在系统设置 → 隐私与安全性 → 自动化中允许 PPT Cursor 控制 Microsoft PowerPoint，然后返回幻灯片。"
+            return "请在系统设置 → 隐私与安全性 → 自动化中允许 Office Cursor 控制 Microsoft PowerPoint，然后返回幻灯片。"
         }
         if detail.contains("(-1712)") {
             return applying
