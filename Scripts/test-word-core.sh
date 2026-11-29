@@ -1,0 +1,90 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/.."
+swift build --target CursorCore
+bin=$(swift build --show-bin-path)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cat > "$tmp/main.swift" <<'SWIFT'
+import Foundation
+import CursorCore
+let raw = #"{"document":"/private/never-send.docx","body":"PRIVATE_FULL_BODY","selectionStart":10,"selectionEnd":10,"paragraphs":[{"start":10,"end":20,"text":"We helps.\r","style":null}],"contextBefore":"Earlier paragraph.","contextAfter":"Later paragraph.","trackRevisions":false,"protection":"no document protection"}"#
+let baseline = try JSONDecoder().decode(WordSnapshot.self, from: Data(raw.utf8))
+precondition(baseline.belongs(to: URL(fileURLWithPath: "/private/never-send.docx")))
+precondition(!baseline.belongs(to: URL(fileURLWithPath: "/different/never-send.docx")))
+let context = WordContext(current: baseline, instruction: "Fix grammar", recentlyDismissed: ["Unnecessary title"])
+let encoded = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
+precondition(!encoded.contains("PRIVATE_FULL_BODY") && !encoded.contains("never-send") && encoded.contains("Earlier paragraph"))
+let valid = #"{"summary":"Fix grammar","edits":[{"paragraphStart":10,"before":"We helps.","after":"We help."}]}"#
+let prediction = try WordPrediction.read(Data(valid.utf8), for: baseline)
+precondition(prediction.edits.count == 1)
+for invalid in [valid.replacingOccurrences(of: "Start\":10", with: "Start\":11"),
+                valid.replacingOccurrences(of: "We helps.", with: "Already changed"),
+                valid.replacingOccurrences(of: "We help.", with: #"New\nparagraph"#),
+                valid.replacingOccurrences(of: "We help.", with: #"New\r\nparagraph"#),
+                valid.replacingOccurrences(of: "We help.", with: "We helps."),
+                valid.replacingOccurrences(of: #""summary":"#, with: #""extra":true,"summary":"#)] {
+    do { _ = try WordPrediction.read(Data(invalid.utf8), for: baseline); fatalError("Accepted invalid edit") }
+    catch { }
+}
+precondition(OfficeHost(documentURL: URL(fileURLWithPath: "/tmp/a.DOCX")) == .word)
+precondition(OfficeHost(documentURL: URL(fileURLWithPath: "/tmp/a.pptx")) == .powerPoint)
+precondition(OfficeHost(documentURL: URL(string: "https://example.com/a.docx")!) == nil)
+precondition(OfficeHost(documentURL: URL(string: "file://remote/a.docx")!) == nil)
+precondition(OfficeDocument(url: URL(fileURLWithPath: "/tmp/a.docx")) != OfficeDocument(url: URL(fileURLWithPath: "/tmp/a.pptx")))
+final class Mock: URLProtocol {
+    static var calls = 0
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        Self.calls += 1
+        var data = request.httpBody ?? Data()
+        if let stream = request.httpBodyStream {
+            stream.open(); defer { stream.close() }
+            var bytes = [UInt8](repeating: 0, count: 4096)
+            while true { let count = stream.read(&bytes, maxLength: bytes.count); precondition(count >= 0); if count == 0 { break }; data.append(contentsOf: bytes.prefix(count)) }
+        }
+        let body = try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+        let text = String(decoding: data, as: UTF8.self)
+        precondition(!text.contains("PRIVATE_FULL_BODY") && !text.contains("never-send"))
+        precondition(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-only")
+        let chat = request.url!.path.hasSuffix("chat/completions")
+        let payload: [String: Any]
+        if chat {
+            precondition(body["reasoning_effort"] as? String == "low")
+            precondition(body["messages"] != nil)
+            payload = ["choices": [["finish_reason": "stop", "message": ["content": valid]]]]
+        } else {
+            precondition(body["store"] as? Bool == false)
+            let format = (body["text"] as! [String: Any])["format"] as! [String: Any]
+            precondition(format["name"] as? String == "word_prediction")
+            payload = ["status": "completed", "output": [["content": [["type": "output_text", "text": valid]]]]]
+        }
+        client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: payload))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+    override func stopLoading() {}
+}
+let config = URLSessionConfiguration.ephemeral
+config.protocolClasses = [Mock.self]
+let session = URLSession(configuration: config)
+for endpoint in [APISettings.openAIBase, "https://dashscope.aliyuncs.com/compatible-mode/v1"] {
+    let model = WordAPIPredictor(settings: APISettings(model: "qwen4-max", key: "test-only", baseURL: endpoint), session: session)
+    let callsBeforeSwitch = Mock.calls
+    do {
+        _ = try model.predict(context, document: URL(fileURLWithPath: "/different/never-send.docx"))
+        fatalError("Sent a different document's text")
+    } catch PredictionError.invalidSuggestion { }
+    precondition(Mock.calls == callsBeforeSwitch)
+    let proposed = try model.predict(context, document: URL(fileURLWithPath: baseline.document))
+    precondition(proposed == prediction)
+    let cancellation = PredictionRun(); cancellation.cancel()
+    let before = Mock.calls
+    do { _ = try model.predict(context, document: URL(fileURLWithPath: baseline.document), run: cancellation); fatalError("Started cancelled request") } catch { }
+    precondition(Mock.calls == before)
+}
+print("Word context privacy, host scope, strict edit validation, shared provider transport and cancellation passed")
+SWIFT
+swiftc -I "$bin/Modules" "$tmp/main.swift" "$bin"/CursorCore.build/*.swift.o -o "$tmp/check"
+"$tmp/check"

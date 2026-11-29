@@ -20,7 +20,7 @@ with staging.preview_transaction() as active:
         preview = os.environ.get("PPT_CURSOR_SHUTDOWN_PREVIEW")
         if preview:
             (evidence / "ready").touch()
-            binary = Path(__file__).resolve().parents[1] / "MacOS/PPTCursor"
+            binary = Path(__file__).resolve().parents[1] / "MacOS/OfficeCursor"
             subprocess.run([str(binary), "--show-staged-preview", preview], check=True)
             (evidence / "preview-closed").touch()
         else:

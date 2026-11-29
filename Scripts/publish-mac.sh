@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 : "${PPT_CURSOR_NOTARY_PROFILE:?Set the notarytool keychain profile}"
 version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Packaging/Info.plist)
 tag="v$version"
-repository=genalyu/ppt-cursor
+repository=genalyu/office-cursor
 
 if [ -n "$(git status --porcelain)" ]; then
     echo "Commit or set aside working tree changes before publishing." >&2
@@ -29,7 +29,7 @@ swift test
 ./Scripts/test-api-prediction.sh
 ./Scripts/package-mac.sh
 
-archive="PPT-Cursor-macOS-$(uname -m).zip"
+archive="office-cursor-macOS-$(uname -m).zip"
 (cd dist && shasum -a 256 -c "$archive.sha256")
 # Keep incomplete uploads out of the public release. A retry can repair a draft.
 draft=$(gh release view "$tag" --repo "$repository" --json isDraft --jq .isDraft 2>/dev/null || true)
@@ -37,7 +37,7 @@ case "$draft" in
     true) ;;
     false) echo "$tag already has a published release." >&2; exit 1 ;;
     *) gh release create "$tag" --repo "$repository" --verify-tag --draft \
-        --title "PPT Cursor $version for Mac" --generate-notes ;;
+        --title "Office Cursor $version for Mac" --generate-notes ;;
 esac
 gh release upload "$tag" "dist/$archive" "dist/$archive.sha256" --repo "$repository" --clobber
 gh release edit "$tag" --repo "$repository" --draft=false

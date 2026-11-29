@@ -12,7 +12,7 @@ import tempfile
 import time
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--app", default=str(Path(__file__).resolve().parents[1] / ".build/debug/PPTCursor"))
+parser.add_argument("--app", default=str(Path(__file__).resolve().parents[1] / ".build/debug/OfficeCursor"))
 args = parser.parse_args()
 app = str(Path(args.app).resolve())
 

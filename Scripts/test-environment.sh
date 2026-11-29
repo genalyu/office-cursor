@@ -5,7 +5,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cat > "$tmp/main.swift" <<'SWIFT'
 import Foundation
-let env = NativeSessionLauncher.environment(codex: URL(fileURLWithPath: "/codex/bin/codex"), bundleURL: URL(fileURLWithPath: "/project/dist/PPT Cursor.app"), inherited: ["PATH": "/broken:/working path:/broken"], home: URL(fileURLWithPath: "/private-user"))
+let env = NativeSessionLauncher.environment(codex: URL(fileURLWithPath: "/codex/bin/codex"), bundleURL: URL(fileURLWithPath: "/project/dist/Office Cursor.app"), inherited: ["PATH": "/broken:/working path:/broken"], home: URL(fileURLWithPath: "/private-user"))
 precondition(env["PATH"]!.hasPrefix("/project/.venv/bin:/codex/bin:/broken:/working path:"))
 let candidates = EnvironmentDiagnostics.candidates("python3", environment: env).map(\.path)
 precondition(candidates.filter { $0 == "/broken/python3" }.count == 1)
@@ -39,20 +39,20 @@ swiftc Sources/CursorApp/EnvironmentDiagnostics.swift Sources/CursorApp/NativeSe
 "$tmp/check" "$tmp"
 
 # An older bundled executable must never be invoked by this diagnostic wrapper.
-mkdir -p "$tmp/Scripts" "$tmp/dist/PPT Cursor.app/Contents/MacOS"
+mkdir -p "$tmp/Scripts" "$tmp/dist/Office Cursor.app/Contents/MacOS"
 cp Scripts/check-environment.sh "$tmp/Scripts/"
-cat > "$tmp/dist/PPT Cursor.app/Contents/Info.plist" <<'PLIST'
+cat > "$tmp/dist/Office Cursor.app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleVersion</key><string>44</string></dict></plist>
 PLIST
-cat > "$tmp/dist/PPT Cursor.app/Contents/MacOS/PPTCursor" <<'STUB'
+cat > "$tmp/dist/Office Cursor.app/Contents/MacOS/OfficeCursor" <<'STUB'
 #!/bin/sh
 touch incorrectly-started-controller
 exit 0
 STUB
-chmod +x "$tmp/dist/PPT Cursor.app/Contents/MacOS/PPTCursor"
+chmod +x "$tmp/dist/Office Cursor.app/Contents/MacOS/OfficeCursor"
 sh "$tmp/Scripts/check-environment.sh" > "$tmp/report" 2>&1 || true
 test ! -e "$tmp/incorrectly-started-controller"
-/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 45' "$tmp/dist/PPT Cursor.app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Set :CFBundleVersion 45' "$tmp/dist/Office Cursor.app/Contents/Info.plist"
 sh "$tmp/Scripts/check-environment.sh" > "$tmp/report" 2>&1
 test -e "$tmp/incorrectly-started-controller"
 printf 'Diagnostic wrapper skips incompatible builds and uses supported builds.\n'

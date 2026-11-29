@@ -61,7 +61,7 @@ enum StagedPreview {
                             backing: .buffered, defer: false)
         panel.backgroundColor = .clear
         panel.isOpaque = false
-        panel.title = "PPT Cursor 左下角预览"
+        panel.title = "Office Cursor 左下角预览"
         panel.hasShadow = true
         panel.ignoresMouseEvents = true
         panel.level = .floating

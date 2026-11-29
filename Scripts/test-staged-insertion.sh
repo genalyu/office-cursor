@@ -2,7 +2,7 @@
 # Exercise the staged-preview acceptance bridge against a disposable PowerPoint deck.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-swift build -c release --product PPTCursor
+swift build -c release --product OfficeCursor
 bin=$(swift build -c release --show-bin-path)
 dir=$(mktemp -d "${TMPDIR:-/tmp}/ppt-cursor-insert-XXXXXX")
 name=$(basename "$dir").pptx

@@ -1594,7 +1594,7 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
     first_preview = True
     capture_seconds = 0
     resources = Path(__file__).resolve().parent
-    script = resources / "PPTCursor_MacIntegration.bundle/snapshot.js"
+    script = resources / "OfficeCursor_MacIntegration.bundle/snapshot.js"
     if not script.is_file():
         script = resources.parent / "Sources/MacIntegration/Resources/snapshot.js"
     timed_out = False
@@ -1610,7 +1610,7 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
             if isinstance(error, subprocess.CalledProcessError) and b"(-1712)" not in (error.stderr or b""):
                 if b"(-1743)" in (error.stderr or b""):
-                    raise DocumentReadError("无法读取 PowerPoint：请在系统设置 → 隐私与安全性 → 自动化中允许 PPT Cursor 控制 Microsoft PowerPoint，然后重试。") from None
+                    raise DocumentReadError("无法读取 PowerPoint：请在系统设置 → 隐私与安全性 → 自动化中允许 Office Cursor 控制 Microsoft PowerPoint，然后重试。") from None
                 raise DocumentReadError("无法读取 PowerPoint。请确认本地文稿可以正常操作，并处理待办弹窗后重试。") from None
             if not timed_out:
                 print("正在读取 PowerPoint。若有打开的对话框，请处理后继续编辑。", file=sys.stderr, flush=True)
@@ -1924,7 +1924,7 @@ if __name__ == "__main__":
             except (OSError, ValueError, AttributeError):
                 parser.error("无法读取本次修改要求，请重新提交")
         root = Path(__file__).resolve().parents[1]
-        canvas = root / "MacOS/PPTCursor"
+        canvas = root / "MacOS/OfficeCursor"
         bundled = canvas.is_file() and root.name == "Contents"
         tools = [] if api else ["codex"]
         if not bundled:
@@ -1941,9 +1941,9 @@ if __name__ == "__main__":
         refs = [path.resolve(strict=True) for path in args.reference]
         refs.extend((Path(path).resolve(strict=True), name) for path, name in args.named_reference)
         if not bundled:
-            subprocess.run(["swift", "build", "--product", "PPTCursor"], cwd=root, check=True)
+            subprocess.run(["swift", "build", "--product", "OfficeCursor"], cwd=root, check=True)
             binary_dir = subprocess.check_output(["swift", "build", "--show-bin-path"], cwd=root, text=True).strip()
-            canvas = Path(binary_dir) / "PPTCursor"
+            canvas = Path(binary_dir) / "OfficeCursor"
         print("正在读取 PowerPoint 当前页。", flush=True)
         try:
             with tempfile.TemporaryDirectory() as folder:

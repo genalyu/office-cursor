@@ -3,26 +3,26 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleDisplayName</key>
-	<string>PPT Cursor</string>
+	<string>Office Cursor</string>
 	<key>CFBundleExecutable</key>
-	<string>PPTCursor</string>
+	<string>OfficeCursor</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
 	<string>io.github.genalyu.pptcursor</string>
 	<key>CFBundleName</key>
-	<string>PPT Cursor</string>
+	<string>Office Cursor</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>55</string>
+	<string>57</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>PPT Cursor 需要读取当前幻灯片的编辑变化，并将你采纳的建议写入 PowerPoint。</string>
+	<string>Office Cursor 读取当前 PowerPoint 幻灯片或 Word 段落，并将你采纳的修改写入对应文稿。</string>
 </dict>
 </plist>

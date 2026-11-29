@@ -5,6 +5,15 @@ private final class SetupContentView: NSView {
 }
 
 final class SetupWindow: NSWindow {
+    let wordDocumentButton = NSButton(title: "选择当前文稿", target: nil, action: nil)
+    let hostPicker = NSSegmentedControl(labels: ["PowerPoint", "Word"], trackingMode: .selectOne, target: nil, action: nil)
+    private let editorButton = NSButton()
+    private let help = NSTextField(wrappingLabelWithString: "")
+    private let requestHint = NSTextField(wrappingLabelWithString: "")
+    private let privacy = NSTextField(wrappingLabelWithString: "")
+    private let assetsButton = NSButton()
+    private let wordPreview = NSTextView()
+    private let wordScroll = NSScrollView()
     private let sessionButton = NSButton()
     private let retryButton = NSButton()
     private let settings = NSButton()
@@ -29,13 +38,17 @@ final class SetupWindow: NSWindow {
     init(owner: NSObject, includePageChanged: Selector, chooseImages: Selector, modelSettings: Selector, toggleTab: Selector, prefersTab: Bool, toggleSession: Selector, retry: Selector, returnToEditor: Selector, accept: Selector, dismiss: Selector, submitInstruction: Selector, environmentCheck: Selector) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 560, height: 564),
                    styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        title = "PPT Cursor"
+        title = "Office Cursor"
         isReleasedWhenClosed = false
-        let heading = NSTextField(labelWithString: "PPT Cursor")
-        heading.font = .systemFont(ofSize: 21, weight: .semibold)
-        let help = NSTextField(wrappingLabelWithString: "你编辑，AI 接着想。先预览，再采纳。\n打开本地 PPTX，开始后切回 PowerPoint。")
+        let heading = hostPicker
+        hostPicker.selectedSegment = 0
+
+        help.stringValue = "打开本地 PPTX，开始后切回 PowerPoint。"
         help.textColor = .secondaryLabelColor
-        let assets = NSButton(title: "选择图片素材…", target: owner, action: chooseImages)
+        let assets = assetsButton
+        assets.title = "选择图片素材…"
+        assets.target = owner
+        assets.action = chooseImages
         settings.title = "模型连接…"
         settings.target = owner
         settings.action = modelSettings
@@ -52,7 +65,10 @@ final class SetupWindow: NSWindow {
         retryButton.target = owner
         retryButton.action = retry
         connection.font = .systemFont(ofSize: 12, weight: .medium)
-        let editor = NSButton(title: "返回 PowerPoint", target: owner, action: returnToEditor)
+        let editor = editorButton
+        editor.title = "返回 PowerPoint"
+        editor.target = owner
+        editor.action = returnToEditor
         let sessionControls = NSStackView(views: [sessionButton, retryButton, editor])
         instruction = InstructionEditor { [weak owner] in
             guard let owner else { return }
@@ -62,16 +78,17 @@ final class SetupWindow: NSWindow {
         requestButton.target = owner
         requestButton.action = submitInstruction
         requestButton.bezelStyle = .rounded
-        let requestHint = NSTextField(wrappingLabelWithString: "⌘↩ 生成 · ↩ 换行\n只针对当前页；留空时自动预测。")
+        requestHint.stringValue = "⌘↩ 生成 · ↩ 换行\n只针对当前页；留空时自动预测。"
         requestHint.font = .systemFont(ofSize: 11)
         requestHint.textColor = .secondaryLabelColor
         let requestControls = NSStackView(views: [requestButton, requestHint])
         requestControls.spacing = 10
-        let privacy = NSTextField(wrappingLabelWithString: "开始后，当前页与最近编辑会发送给模型；需要素材时自动联网搜索公开图片，你提供的图片是可选补充。截图默认关闭，密钥存于钥匙串。")
+        privacy.stringValue = "开始后，当前页与最近编辑会发送给模型；需要素材时自动联网搜索公开图片，你提供的图片是可选补充。截图默认关闭，密钥存于钥匙串。"
         privacy.font = .systemFont(ofSize: 11)
         privacy.textColor = .secondaryLabelColor
         let diagnostics = NSButton(title: "环境检查…", target: owner, action: environmentCheck)
-        let options = NSStackView(views: [assets, settings, diagnostics])
+        wordDocumentButton.isHidden = true
+        let options = NSStackView(views: [assets, wordDocumentButton, settings, diagnostics])
         state.textColor = .secondaryLabelColor
         state.font = .systemFont(ofSize: 12)
         phaseLabel.font = .monospacedDigitSystemFont(ofSize: 18, weight: .semibold)
@@ -91,7 +108,16 @@ final class SetupWindow: NSWindow {
         sourceButton.target = self
         sourceButton.action = #selector(openSource)
         sourceButton.isHidden = true
-        reviewStack = NSStackView(views: [previewImage, previewSummary, NSStackView(views: [acceptButton, dismissButton, sourceButton])])
+        wordPreview.isEditable = false
+        wordPreview.isRichText = false
+        wordPreview.font = .systemFont(ofSize: 14)
+        wordPreview.autoresizingMask = [.width]
+        wordPreview.textContainer?.widthTracksTextView = true
+        wordScroll.documentView = wordPreview
+        wordScroll.hasVerticalScroller = true
+        wordScroll.isHidden = true
+        wordScroll.heightAnchor.constraint(equalToConstant: 180).isActive = true
+        reviewStack = NSStackView(views: [wordScroll, previewImage, previewSummary, NSStackView(views: [acceptButton, dismissButton, sourceButton])])
         reviewStack.orientation = .vertical
         reviewStack.alignment = .leading
         reviewStack.spacing = 8
@@ -127,15 +153,40 @@ final class SetupWindow: NSWindow {
             state.widthAnchor.constraint(equalTo: stack.widthAnchor),
             reviewStack.widthAnchor.constraint(equalTo: stack.widthAnchor),
             previewImage.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            wordScroll.widthAnchor.constraint(equalTo: stack.widthAnchor),
             previewSummary.widthAnchor.constraint(equalTo: stack.widthAnchor)
         ])
         center()
     }
 
+    func setWordMode(_ word: Bool) {
+        hostPicker.selectedSegment = word ? 1 : 0
+        wordDocumentButton.isHidden = !word
+        editorButton.title = word ? "返回 Word" : "返回 PowerPoint"
+        help.stringValue = word ? "在 Word 正文中选择要修改的段落。" : "打开本地 PPTX，开始后切回 PowerPoint。"
+        requestHint.stringValue = word ? "⌘↩ 生成 · ↩ 换行" : "⌘↩ 生成 · ↩ 换行\n只针对当前页；留空时自动预测。"
+        instruction.editor.placeholder = word ? "例如：精简当前段落，保留数字和专有名词" : "例如：把标题改为市场分析，或添加太阳能电站照片"
+        privacy.stringValue = word ? "生成时会将当前段落、附近上下文和修改要求发送给所选模型。" : "当前页与最近编辑会发送给模型。需要素材时自动联网搜索。"
+        for option in [assetsButton, includePage, tabOption] { option.isHidden = word }
+        clearPreview()
+    }
+
+    func showWordPreview(before: String, after: String, summary: String) {
+        previewImage.isHidden = true
+        wordScroll.isHidden = false
+        wordPreview.string = "原文\n" + before + "\n\n建议\n" + after
+        wordPreview.scrollRangeToVisible(NSRange(location: 0, length: 0))
+        previewSummary.stringValue = summary
+        sourceButton.isHidden = true
+        acceptButton.title = "采纳当前建议"
+        reviewStack.isHidden = false
+        resizeContent(height: 800)
+    }
+
     func setRunning(_ running: Bool, canRetry: Bool, model: String, document: String?) {
         sessionButton.title = running ? "暂停预测" : "开始预测"
         retryButton.isEnabled = canRetry
-        connection.stringValue = model + (document.map { " · " + $0 } ?? " · 等待本地 PPTX")
+        connection.stringValue = model + (document.map { " · " + $0 } ?? (hostPicker.selectedSegment == 1 ? " · Word" : " · 等待本地 PPTX"))
     }
 
     func setStopping(_ stopping: Bool) {
@@ -182,6 +233,9 @@ final class SetupWindow: NSWindow {
 
     func clearPreview() {
         reviewStack.isHidden = true
+        wordScroll.isHidden = true
+        wordPreview.string = ""
+        previewImage.isHidden = false
         sourceURL = nil
         resizeContent(height: 564)
         previewImage.image = nil

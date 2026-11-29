@@ -1,5 +1,12 @@
 # Changelog
 
+## Office Cursor preview — build 57
+
+- Bind Word requests to the document shown in the window. Switching files requires selecting the new target. Both capture and model transport verify the document identity before sending paragraph context.
+- Open PowerPoint or Word mode in one macOS window. Word supports requests about the selected body paragraphs, before/after review, guarded text replacement, dismissal, and a follow-up suggestion after acceptance.
+- Use the existing model connection or signed-in CLI for either editor. The app and archive now use the Office Cursor name.
+- Stop the status refresh timer when the controller is paused and wait for PowerPoint activation when it is closed.
+
 ## 0.1.0 preview — build 55
 
 - Replace unbounded startup Python probing with the same bounded resolver used by environment diagnostics: two seconds per candidate and an eight-second overall probe budget, then actionable environment failure.

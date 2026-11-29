@@ -21,7 +21,7 @@ final class EnvironmentWindow: NSWindow, NSWindowDelegate {
         self.onClose = onClose
         super.init(contentRect: NSRect(x: 0, y: 0, width: 620, height: 630),
                    styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-        title = "PPT Cursor 环境检查"
+        title = "Office Cursor 环境检查"
         isReleasedWhenClosed = false
         delegate = self
         contentMinSize = NSSize(width: 560, height: 420)
@@ -127,7 +127,7 @@ final class EnvironmentWindow: NSWindow, NSWindowDelegate {
     }
 
     @objc private func openGuide() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/genalyu/ppt-cursor/blob/main/docs/USER-GUIDE.zh-CN.md#环境检查")!)
+        NSWorkspace.shared.open(URL(string: "https://github.com/genalyu/office-cursor/blob/main/docs/USER-GUIDE.zh-CN.md#环境检查")!)
     }
 
     @objc private func openModel() { configureModel?() }

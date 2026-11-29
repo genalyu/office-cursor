@@ -31,7 +31,7 @@ final class SuggestionPanel: NSPanel {
         let size = NSSize(width: width, height: 84)
         super.init(contentRect: NSRect(origin: .zero, size: size), styleMask: [.borderless, .nonactivatingPanel],
                    backing: .buffered, defer: false)
-        title = "PPT Cursor 编辑建议"
+        title = "Office Cursor 编辑建议"
         level = .floating
         isOpaque = false
         backgroundColor = .clear

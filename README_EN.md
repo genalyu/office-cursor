@@ -2,15 +2,18 @@
 
 <p align="center"><a href="README.md">简体中文</a> · English · <a href="https://genalyu.github.io/office-cursor/?lang=en">Watch demos</a> · <a href="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml">Build &amp; tests</a> · <a href="LICENSE">MIT</a></p>
 
-**The project is now Office Cursor (office-cursor).** Build 55 ships PowerPoint support as `PPT Cursor.app`. Follow [development of the combined Word and PowerPoint app](https://github.com/genalyu/office-cursor/pull/1).
+**Office Cursor helps you edit in Microsoft Word and PowerPoint on macOS.** Choose your editor, describe the change, review the suggestion and accept it in your document.
 
-**An open-source AI editing companion for PowerPoint on macOS.** Keep working in your PPTX. Office Cursor uses the current slide and recent edits to suggest what comes next. Review the preview, then press Tab or click Accept. Use ⌥⌘Return while editing text.
+- **Word** reviews selected body paragraphs and displays the original and proposed text. Accept a change to continue working on the paragraph.
+- **PowerPoint** previews the next slide edit, accepts with Tab or a click, and searches for public images when a slide needs a photo.
 
-You keep the final say. Every write rechecks the document and slide baseline.
+[Watch the Word editing demo](https://genalyu.github.io/office-cursor/?lang=en#word) · [Watch five PowerPoint edits](https://genalyu.github.io/office-cursor/?lang=en#demo)
 
-> Preview software. Requires macOS 13+, desktop Microsoft PowerPoint, Python/Pillow, LibreOffice and a working model connection. Not notarized by Apple. The banner is a workflow illustration; compatibility validation remains ongoing.
+> Preview software. Requires macOS 13+, the corresponding Office desktop app and a working model connection. PowerPoint previews also require Python/Pillow and LibreOffice. Not notarized by Apple. The banner is a workflow illustration; compatibility validation remains ongoing.
 
 ## See the workflow
+
+[![Word before and after preview](docs/media/word-poster.png)](https://genalyu.github.io/office-cursor/?lang=en#word)
 
 [18-second overview](https://genalyu.github.io/office-cursor/?lang=en#promo) · [74-second demo](https://genalyu.github.io/office-cursor/?lang=en#demo) · [Captions and credits](docs/media/README.md)
 
@@ -41,9 +44,9 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.55](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.55/PPT-Cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.55)
+[Apple Silicon preview v0.1.0-preview.57](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.57/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.57)
 
-Unzip and open `PPT Cursor.app`. PowerPoint, Python 3 with Pillow and LibreOffice are still required locally. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
+Unzip and open `Office Cursor.app`. Use Word mode with desktop Word, or PowerPoint mode with desktop PowerPoint, Python/Pillow and LibreOffice. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
 Use **环境检查… (Environment Check)** in the app or menu to find missing local dependencies without reading the Keychain. The copyable summary excludes credentials, slide contents and full local paths. Installation checks do not verify model login or network access. [Troubleshooting guide](docs/USER-GUIDE.zh-CN.md#环境检查).
 
@@ -59,7 +62,7 @@ python3 -m venv .venv
 pip install -r requirements.txt
 ./Scripts/check-environment.sh
 ./Scripts/build-app.sh
-open "dist/PPT Cursor.app"
+open "dist/Office Cursor.app"
 ```
 
 [Other releases](https://github.com/genalyu/office-cursor/releases): check the commit, architecture and dependencies. Source builds discover the repository's `.venv`; relocated apps require a Python installation with Pillow in a supported location.

@@ -9,7 +9,7 @@ cat > "$tmp/main.swift" <<'SWIFT'
 import Foundation
 import CursorCore
 
-let domain = "PPTCursor.ConnectionTest." + UUID().uuidString
+let domain = "OfficeCursor.ConnectionTest." + UUID().uuidString
 let preferences = UserDefaults(suiteName: domain)!
 defer { preferences.removePersistentDomain(forName: domain) }
 let base = APISettings.openAIBase

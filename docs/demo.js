@@ -1,13 +1,15 @@
 const english = new URLSearchParams(location.search).get('lang') === 'en';
 const copy = {
-  skip:'Skip to video',source:'GitHub source',eyebrow:'Open-source PowerPoint companion · macOS preview',
-  heading:'Your next slide edit. Made together.',lead:'Keep working in PowerPoint. Tell AI what to change, review its suggestion, and accept when ready. Then keep collaborating.',
+  word:"Edit a Word paragraph", wordMeta:"9 sec · Actual screenshots",
+  skip:'Skip to video',source:'GitHub source',eyebrow:'Open-source Word and PowerPoint companion · macOS preview',
+  heading:'Edit together in Word and PowerPoint.',lead:'Keep working in Word or PowerPoint. Tell AI what to change, review its suggestion, and accept when ready. Then keep collaborating.',
   install:'Download and setup',play:'Play demo',pause:'Pause video',native:'Native-window tour',nativeMeta:'24 sec · Actual screenshots',demo:'Full workflow replay',demoMeta:'74 sec · Five accepted edits',promo:'Project overview',promoMeta:'18 sec · Quick introduction',
   disclosure:'Edited real test screenshots or model previews, not continuous screen recordings. Playback duration is not model response time.',
   download:'Download this video',next:'Keep your own pace',nextBody:'Give a specific request, or let AI suggest a next step from the current slide. Accept, dismiss or pause — you decide.',guide:'User guide (Chinese)',verification:'Verification and limits',credits:'Sources and capture details',
-  requirements:'Requires macOS 13+, desktop PowerPoint, Python/Pillow, LibreOffice and a working model connection. The current preview package is not notarized by Apple.',footer:'Your slides. Your final say.'
+  requirements:'Requires macOS 13+, the corresponding Office desktop app and a model connection. PowerPoint also requires Python/Pillow and LibreOffice. The current preview package is not notarized by Apple.',footer:'Your slides. Your final say.'
 };
 const clips = {
+  word:{file:'word-review',poster:'word-poster.png',kind:['真实窗口 · 截图剪辑','Real windows · Edited screenshots'],title:['在 Word 中改写一段文字','Revise a paragraph in Word'],description:['在 Office Cursor 核对修改前后的句子，点击采纳后在 Word 中查看结果。','Compare the two sentences in Office Cursor and see the accepted change in Word.']},
   native:{file:'native-walkthrough',poster:'native-poster.png',kind:['真实窗口 · 截图剪辑','Real windows · Edited screenshots'],title:['在 PowerPoint 中预览和采纳','Review and accept in PowerPoint'],description:['真实窗口展示自动搜图的建议、来源入口和采纳后的 PowerPoint。未上传参考图，原有流程图保持可编辑。','Actual windows show an automatically searched image, its source and the accepted PowerPoint result. No reference image was uploaded; the original process remained editable.']},
   demo:{file:'demo',poster:'poster.png',kind:['真实模型输出 · 预览回放','Real model output · Preview replay'],title:['五轮连续采纳，再按要求修改和配图','Five accepted edits, requested text changes and image search'],description:['从三个文字标签开始，连续采纳五轮建议，再演示明确修改要求和自主搜图。画面来自真实模型预览与经过验证的写入。','Start with three labels and follow five accepted suggestions, then a specific text request and autonomous image search. Frames come from real model previews and verified writes.']},
   promo:{file:'promo',poster:'poster.png',kind:['项目介绍 · 剪辑回放','Project overview · Edited replay'],title:['快速了解人机协作的节奏','A quick look at the collaboration'],description:['了解预览、采纳、持续协作与自动配图。你保持对每次修改的最终决定权。','See preview, acceptance, continuous collaboration and automatic image search. You keep the final say on every change.']}

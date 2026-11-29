@@ -54,6 +54,6 @@ do {
         print("No active PowerPoint presentation.")
     }
 } catch {
-    FileHandle.standardError.write(Data("PPT Cursor failed: \(error)\n".utf8))
+    FileHandle.standardError.write(Data("Office Cursor failed: \(error)\n".utf8))
     exit(1)
 }
