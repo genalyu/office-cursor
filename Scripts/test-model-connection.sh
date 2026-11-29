@@ -16,7 +16,10 @@ let base = APISettings.openAIBase
 var result: Result<ModelConnection, Error>?
 let entered = DispatchSemaphore(value: 0)
 let gate = DispatchSemaphore(value: 0)
-ModelSettings.resolve(.api(base: base, model: "new", typedKey: "", cachedSettings: nil), preferences: preferences,
+preferences.set(base, forKey: "modelBase")
+preferences.set("new", forKey: "modelName")
+guard let unlock = ModelSettings.unlockRequest(preferences: preferences) else { fatalError("Legacy saved connection not recognized") }
+ModelSettings.resolve(unlock, preferences: preferences,
     loadKey: { _ in
         precondition(!Thread.isMainThread)
         entered.signal()
@@ -54,6 +57,15 @@ waitForResult()
 guard case .failure = result! else { fatalError("Denied authorization succeeded") }
 precondition(preferences.string(forKey: "modelName") == "cached", "Failure replaced the working settings")
 result = nil
+let cancelled = NSError(domain: NSOSStatusErrorDomain, code: -128)
+ModelSettings.resolve(unlock, preferences: preferences,
+    loadKey: { endpoint in precondition(endpoint == base); throw cancelled },
+    writeKey: { _, _, _ in fatalError("Cancelled unlock rewrote the key") }) { result = $0 }
+waitForResult()
+guard case .failure(let error) = result! else { fatalError("Cancelled unlock succeeded") }
+precondition((error as NSError) == cancelled)
+precondition(preferences.string(forKey: "modelName") == "cached" && preferences.string(forKey: "modelBase") == base)
+result = nil
 ModelSettings.resolve(.api(base: base, model: "typed", typedKey: "test-only", cachedSettings: nil), preferences: preferences,
     loadKey: { _ in fatalError("New key unnecessarily read the old key") },
     writeKey: { base, model, key in
@@ -69,7 +81,7 @@ for _ in 0..<2 {
         writeKey: { _, _, _ in fatalError("CLI wrote a key") }) { result = $0 }
     waitForResult()
     guard case .success(.cli) = result! else { fatalError() }
-    precondition(preferences.string(forKey: "modelBase") == nil)
+    precondition(preferences.string(forKey: "modelBase") == nil && ModelSettings.unlockRequest(preferences: preferences) == nil)
     let previous = ModelSettings.rememberedAPI(preferences: preferences)
     precondition(previous?.baseURL == base && previous?.model == "cached")
 }

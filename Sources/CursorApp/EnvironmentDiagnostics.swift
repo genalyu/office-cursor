@@ -159,7 +159,7 @@ enum EnvironmentDiagnostics {
         case .unlockedAPI:
             add("模型连接", .ready, "当前 API 配置已解锁，可沿用现有密钥；服务可用性以实际请求为准。")
         case .savedAPI:
-            add("模型连接", .review, "已有保存的 API 配置。若启动提示授权，打开模型连接，密钥留空并保存以沿用原密钥。此检查不读取钥匙串。")
+            add("模型连接", .review, "已有保存的 API 配置。若启动显示待解锁，点击控制窗口的「解锁模型连接」。此检查不读取钥匙串。")
         case .cli:
             add("模型连接", .review, "已找到 Codex CLI，登录状态未检查。遇到鉴权失败时请先登录，或在模型连接中选择 API。")
         case .missing:

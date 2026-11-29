@@ -28,13 +28,19 @@ final class ModelSettings: NSObject {
         return APISettings(model: preferences.string(forKey: "modelName") ?? "qwen4-max", key: "", baseURL: base)
     }
 
+    static func unlockRequest(preferences: UserDefaults = .standard) -> ModelConnectionRequest? {
+        guard preferences.string(forKey: "modelBase") != nil,
+              let saved = rememberedAPI(preferences: preferences) else { return nil }
+        return .api(base: saved.baseURL, model: saved.model, typedKey: "", cachedSettings: nil)
+    }
+
     static func restore() -> APISettings? {
         guard let base = defaults.string(forKey: "modelBase"),
-              APISettings.accepts(baseURL: base), let key = secret(base) else { return nil }
+              APISettings.accepts(baseURL: base), let key = try? secret(base), !key.isEmpty else { return nil }
         return APISettings(model: defaults.string(forKey: "modelName") ?? "qwen4-max", key: key, baseURL: base)
     }
 
-    private static func secret(_ base: String, interactive: Bool = false) -> String? {
+    private static func secret(_ base: String, interactive: Bool = false) throws -> String? {
         keychainLock.lock()
         defer { keychainLock.unlock() }
         // Existing installations use the legacy login keychain, which can ignore
@@ -55,8 +61,15 @@ final class ModelSettings: NSObject {
             context.interactionNotAllowed = true
             request[kSecUseAuthenticationContext as String] = context
         }
-        guard SecItemCopyMatching(request as CFDictionary, &item) == errSecSuccess,
-              let data = item as? Data else { return nil }
+        let status = SecItemCopyMatching(request as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else {
+            let detail = status == errSecUserCanceled ? "已取消授权。需要时可再次点击解锁。"
+                : "系统未允许读取已保存的密钥。可以重新解锁，或在「更多选项 → 模型连接」选择其他连接。"
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(status),
+                          userInfo: [NSLocalizedDescriptionKey: detail])
+        }
+        guard let data = item as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
@@ -98,7 +111,7 @@ final class ModelSettings: NSObject {
 
     static func resolve(_ request: ModelConnectionRequest,
                         preferences: UserDefaults = .standard,
-                        loadKey: @escaping (String) -> String? = { secret($0, interactive: true) },
+                        loadKey: @escaping (String) throws -> String? = { try secret($0, interactive: true) },
                         writeKey: @escaping (String, String, String) throws -> APISettings = { try save(base: $0, model: $1, key: $2) },
                         completion: @escaping (Result<ModelConnection, Error>) -> Void) {
         // Security.framework may wait for its own authorization UI. Keep both
@@ -116,11 +129,11 @@ final class ModelSettings: NSObject {
                     if !typedKey.isEmpty { return .api(try writeKey(base, model, typedKey)) }
                     let settings: APISettings
                     if let cachedSettings { settings = cachedSettings.selecting(model: model) }
-                    else if let key = loadKey(base), !key.isEmpty {
+                    else if let key = try loadKey(base), !key.isEmpty {
                         settings = APISettings(model: model, key: key, baseURL: base)
                     } else {
                         throw NSError(domain: "OfficeCursor.ModelConnection", code: 1,
-                                      userInfo: [NSLocalizedDescriptionKey: "无法读取已保存密钥。请在系统钥匙串中允许访问，或在模型连接中填写密钥。"])
+                                      userInfo: [NSLocalizedDescriptionKey: "钥匙串中找不到此接口的密钥。请在「更多选项 → 模型连接」检查接口或选择其他连接。"])
                     }
                     // Reusing an existing key needs no second Keychain write/prompt.
                     preferences.set(base, forKey: "modelBase")

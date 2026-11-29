@@ -1,5 +1,10 @@
 # Changelog
 
+## Office Cursor preview — build 66
+
+- A saved model connection that needs Keychain access now shows an unlock action in the control window and menu. The window follows Word and PowerPoint while idle and keeps an unfinished request when authorization fails.
+- Refresh the PowerPoint walkthrough title and poster with the Office Cursor name.
+
 ## Office Cursor preview — build 65
 
 - Download up to two PowerPoint candidate thumbnails concurrently and retain the original Commons ranking. Word and PowerPoint reuse normalized public pixels when the live search returns the same file version and an eligible license.

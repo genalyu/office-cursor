@@ -12,6 +12,7 @@ final class SetupWindow: NSWindow {
     private let optionsButton = NSButton()
     private var optionsStack: NSStackView!
     private var contentStack: NSStackView!
+    private var needsUnlock = false
     private var running = false
     private var hasDocument = false
     private var submittedRequest = ""
@@ -254,12 +255,13 @@ final class SetupWindow: NSWindow {
         fitContent()
     }
 
-    func setRunning(_ running: Bool, canRetry: Bool, model: String, document: String?) {
+    func setRunning(_ running: Bool, canRetry: Bool, model: String, document: String?, needsUnlock: Bool) {
+        self.needsUnlock = needsUnlock
         self.running = running
         hasDocument = document != nil
-        sessionButton.title = running ? "暂停预测" : "开始预测"
+        sessionButton.title = needsUnlock ? "解锁模型连接" : (running ? "暂停预测" : "开始预测")
         retryButton.isEnabled = canRetry
-        retryButton.isHidden = !canRetry
+        retryButton.isHidden = !canRetry || needsUnlock
         connection.stringValue = model + (document.map { " · " + $0 } ?? (hostPicker.selectedSegment == 1 ? " · Word" : " · 等待本地 PPTX"))
     }
 
@@ -278,9 +280,9 @@ final class SetupWindow: NSWindow {
     private func updateActions() {
         let needsDocument = hostPicker.selectedSegment == 1 && !hasDocument
         let hasRequest = !instruction.text.isEmpty
-        wordDocumentButton.isHidden = hostPicker.selectedSegment != 1 || (hasDocument && optionsStack.isHidden)
-        sessionButton.isHidden = !running && (needsDocument || hasRequest)
-        requestButton.isHidden = !hasRequest || needsDocument || (running && instruction.text == submittedRequest)
+        wordDocumentButton.isHidden = needsUnlock || hostPicker.selectedSegment != 1 || (hasDocument && optionsStack.isHidden)
+        sessionButton.isHidden = !needsUnlock && !running && (needsDocument || hasRequest)
+        requestButton.isHidden = needsUnlock || !hasRequest || needsDocument || (running && instruction.text == submittedRequest)
         requestHint.isHidden = requestButton.isHidden
         editorButton.isHidden = !running && optionsStack.isHidden
     }

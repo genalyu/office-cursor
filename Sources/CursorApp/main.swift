@@ -61,6 +61,11 @@ final class Controller: NSObject, NSApplicationDelegate {
         host = target
         wordBinding = UUID()
         setup.setWordMode(target == .word)
+        if needsModelUnlock {
+            setPhase(.locked)
+            updateSessionControls()
+            return
+        }
         if target == .word {
             setPhase(wordDocument == nil ? .document : .ready)
             message(wordDocument == nil ? "点击「选择当前文稿」以开始 Word 编辑。" : "请核对已选择的 Word 文稿，然后生成建议。")
@@ -73,7 +78,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func followIdleEditor(_ editor: OfficeHost?) {
-        guard let editor, editor != host, [.paused, .document, .ready].contains(phase),
+        guard let editor, editor != host, [.paused, .document, .ready, .locked].contains(phase),
               nativeProcess == nil, !wordSession.active, !monitoring, !applying,
               locationRequest == nil, documentLookup == nil, !connectingModel, modelLookup == nil,
               !terminationPending, setup.requestedInstruction.isEmpty, imageImport == nil, images.isEmpty else { return }
@@ -135,6 +140,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var overlay: NSPanel?
     private var suggestionPanel: SuggestionPanel?
     private var api: APISettings?
+    private var needsModelUnlock: Bool { modelLookup == nil && api == nil && ModelSettings.hasSavedConnection }
     private var modelLookup: UUID?
     private var connectingModel = false
     private var images: [ReferenceImage] = []
@@ -241,6 +247,12 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private func editorDidQuit(_ editor: OfficeHost) {
         guard !terminationPending, !stoppingNativeSession else { return }
+        if needsModelUnlock {
+            if editor == .word { wordBinding = UUID(); wordDocument = nil }
+            followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
+            updateSessionControls()
+            return
+        }
         if editor == .word {
             wordBinding = UUID()
             wordDocument = nil
@@ -278,17 +290,17 @@ final class Controller: NSObject, NSApplicationDelegate {
                 self.modelLookup = nil
                 self.api = restored
                 self.updateSessionControls()
-                if restored == nil && ModelSettings.hasSavedConnection {
-                    self.setPhase(.error)
-                    self.message("原密钥需要系统授权：打开模型连接，密钥留空并保存即可沿用")
+                let front = NSWorkspace.shared.frontmostApplication
+                let editor = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+                    ? initialEditor : OfficeHost(bundleIdentifier: front?.bundleIdentifier)
+                if self.needsModelUnlock {
+                    self.setPhase(.locked)
+                    self.followIdleEditor(editor)
                 } else if CommandLine.arguments.contains("--start-editing") {
                     self.startEditing()
                 } else {
                     self.awaitingDocument = UserDefaults.standard.bool(forKey: "hasStartedSession")
                     self.setPhase(self.awaitingDocument ? .document : .paused)
-                    let front = NSWorkspace.shared.frontmostApplication
-                    let editor = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier
-                        ? initialEditor : OfficeHost(bundleIdentifier: front?.bundleIdentifier)
                     self.followIdleEditor(editor)
                     if self.host == .powerPoint {
                         self.message(self.awaitingDocument ? "等待 PowerPoint 前台文稿。" : "在 PowerPoint 打开本地 PPTX 后开始预测。")
@@ -364,6 +376,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func chooseNativeDocument() {
+        guard !needsModelUnlock else { openSetup(); return }
         guard host == .powerPoint else { bindWordDocument(); return }
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         documentLookup = nil
@@ -397,8 +410,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         setPhase(.read)
         awaitingDocument = false
         guard api != nil || !ModelSettings.hasSavedConnection else {
-            setPhase(.error)
-            message("模型密钥尚未解锁，请在模型连接中完成钥匙串授权")
+            setPhase(.locked)
+            message(Phase.locked.explanation)
             return
         }
         guard let script = Bundle.main.url(forResource: "stage-drawing", withExtension: "py") else {
@@ -570,11 +583,12 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private func updateSessionControls() {
         let active = host == .word ? wordSession.active : nativeProcess != nil || awaitingDocument || documentLookup != nil || monitoring
-        toggle.title = active ? "暂停预测" : "开始预测"
-        setup.setRunning(active, canRetry: host == .word || nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? "模型密钥待授权" : "Codex CLI"), document: host == .word ? wordDocument?.lastPathComponent : nativeDocument?.lastPathComponent)
+        let locked = needsModelUnlock
+        toggle.title = locked ? "解锁模型连接" : (active ? "暂停预测" : "开始预测")
+        setup.setRunning(active, canRetry: host == .word || nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? UserDefaults.standard.string(forKey: "modelName") ?? "API" : "Codex CLI"), document: host == .word ? wordDocument?.lastPathComponent : nativeDocument?.lastPathComponent, needsUnlock: locked)
         setup.setConnecting(connectingModel)
         setup.setStopping(stoppingNativeSession)
-        toggle.isEnabled = !stoppingNativeSession
+        toggle.isEnabled = !stoppingNativeSession && !connectingModel && modelLookup == nil
         retryItem.isEnabled = !stoppingNativeSession
         retryItem.isHidden = nativeProcess == nil && failedContext == nil
         retryItem.title = nativeProcess != nil ? "重新预测当前页" : "重试上次预测"
@@ -595,7 +609,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             message("请输入 1–2000 字的本次修改要求"); return
         }
         guard api != nil || !ModelSettings.hasSavedConnection else {
-            setPhase(.error); message("请先在模型连接中解锁已保存的密钥"); return
+            setPhase(.locked); message(Phase.locked.explanation); return
         }
         if host == .word { generateWord(text); return }
         setup.didSubmit(text)
@@ -646,7 +660,8 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     @objc private func openSetup() {
         updateSessionControls()
-        setup.update(status.title == phase.rawValue ? phase.explanation : status.title)
+        let prefix = phase.rawValue + " · "
+        setup.update(status.title.hasPrefix(prefix) ? String(status.title.dropFirst(prefix.count)) : phase.explanation)
         NSApp.activate(ignoringOtherApps: true)
         setup.makeKeyAndOrderFront(nil)
     }
@@ -768,6 +783,12 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
     @objc private func quit() { NSApp.terminate(nil) }
     @objc private func toggleMonitoring() {
+        if needsModelUnlock {
+            guard !connectingModel, !stoppingNativeSession else { return }
+            guard let request = ModelSettings.unlockRequest() else { chooseModel(); return }
+            connect(request)
+            return
+        }
         if host == .word { if wordSession.active { wordSession.stop() } else { generateWord(setup.requestedInstruction) }; return }
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         guard modelLookup == nil else { message("正在读取模型连接，请稍候"); return }
@@ -811,6 +832,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard !stoppingNativeSession, phase != .apply, !applying else { message("请等当前操作完成后再切换模型。"); return }
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         guard let choice = ModelSettings.choose(current: api) else { return }
+        connect(choice)
+    }
+
+    private func connect(_ choice: ModelConnectionRequest) {
         if host == .word { wordSession.stop() }
         modelLookup = nil
         let document = nativeDocument
@@ -825,7 +850,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             self.connectingModel = false
             switch result {
             case .failure(let error):
-                self.setPhase(.error)
+                self.setPhase(self.needsModelUnlock ? .locked : .error)
                 self.message(error.localizedDescription)
             case .success(let connection):
                 switch connection {

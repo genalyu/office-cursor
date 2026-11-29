@@ -43,7 +43,7 @@ with tempfile.TemporaryDirectory(prefix="ppt-native-video-") as temporary:
                                       ("body", 450, 24, "0xc4d4db")):
             filters += (f"drawtext=fontfile='{FONT}':textfile='{files[label]}':"
                         f"x=48:y={y}:fontsize={size}:fontcolor={color}:line_spacing=16,")
-        filters += (f"drawtext=fontfile='{FONT}':text='PPT CURSOR / OPEN SOURCE':x=48:y=55:fontsize=24:fontcolor=white,"
+        filters += (f"drawtext=fontfile='{FONT}':text='OFFICE CURSOR / OPEN SOURCE':x=48:y=55:fontsize=24:fontcolor=white,"
                     f"drawtext=fontfile='{FONT}':text='NATIVE APP SCREENSHOTS / EDITED WALKTHROUGH - NOT REAL-TIME':x=48:y=1010:fontsize=22:fontcolor=0x9eb6c0,"
                     "fade=t=in:st=0:d=0.2,format=yuv420p[out]")
         clip = scratch / f"{index}.mp4"
