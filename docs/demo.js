@@ -6,7 +6,7 @@ const copy = {
   heading:'Edit together in Word and PowerPoint.',lead:'Keep working in Word or PowerPoint. Tell AI what to change, review its suggestion, and accept when ready. Then keep collaborating.',
   install:'Download for Apple Silicon',play:'Play demo',pause:'Pause video',native:'Native-window tour',nativeMeta:'24 sec · Actual screenshots',demo:'Full workflow replay',demoMeta:'74 sec · Five accepted edits',promo:'Project overview',promoMeta:'18 sec · Quick introduction',
   disclosure:'Edited real test screenshots or model previews, not continuous screen recordings. Playback duration is not model response time.',
-  download:'Download this video',next:'Keep your own pace',nextBody:'Give a specific request, or let AI suggest a next step from the current slide. Accept, dismiss or pause — you decide.',guide:'User guide (Chinese)',wordVerification:'Word verification',verification:'PowerPoint verification',credits:'Sources and capture details',
+  download:'Download this video',next:'Keep your own pace',nextBody:'Give a specific request, or let AI suggest a next step from the current slide. Accept, dismiss or pause — you decide.',guide:'User guide (Chinese)',editableSlide:'Download editable PPTX',wordVerification:'Word verification',verification:'PowerPoint verification',credits:'Sources and capture details',
   requirements:'Requires macOS 13+, the corresponding Office desktop app and a model connection. The download includes Python and Pillow. PowerPoint uses macOS Quick Look for page previews when LibreOffice is absent. The current preview package is not notarized by Apple.'
 };
 const clips = {

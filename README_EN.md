@@ -31,6 +31,8 @@ The [24-second native-window walkthrough](https://genalyu.github.io/office-curso
 
 [Watch the 11-second Word image demo](https://genalyu.github.io/office-cursor/?lang=en#word-image). In Word, ask for a photo, review its source and accept it into the document. [See the image preview](docs/media/source/word-image-preview.jpg) · [See the saved Word document](docs/media/source/word-image-accepted.jpg)
 
+Open the editable result of five consecutive acceptances in build 65. The slide contains the original labels, two arrows, a title, a public-domain photo and its caption. [Download the PowerPoint example](https://github.com/genalyu/office-cursor/raw/refs/heads/main/Examples/Solar-Workflow.pptx)
+
 ## Features
 
 - Give an explicit editing request for the current slide, then preview and accept the proposed change.
@@ -46,7 +48,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.64](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.64/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.64)
+[Apple Silicon preview v0.1.0-preview.65](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.65/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.65)
 
 Unzip and open `Office Cursor.app`. Open the desktop Word or PowerPoint app for the document you want to edit. Open More options (the sliders in the top right) to configure the model or check dependencies. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 

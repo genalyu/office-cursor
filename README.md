@@ -45,6 +45,8 @@
 
 <table><tr><td width="33%"><a href="docs/media/source/word-image-preview.jpg"><img src="docs/media/source/word-image-preview.jpg" alt="Word 图片预览与来源" /></a></td><td width="67%"><a href="docs/media/source/word-image-accepted.jpg"><img src="docs/media/source/word-image-accepted.jpg" alt="光伏电站照片已插入标题与正文之间" /></a></td></tr></table>
 
+第 65 版在一份公开文稿中连续采纳五次，留下可编辑的文字、箭头、照片和图注。[下载这份 PPTX 示例](https://github.com/genalyu/office-cursor/raw/refs/heads/main/Examples/Solar-Workflow.pptx)
+
 ## 可以一起做什么
 
 | 场景 | Office Cursor 的工作方式 |
@@ -63,7 +65,7 @@
 
 ### 下载预览版
 
-[下载 v0.1.0-preview.64 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.64/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.64)
+[下载 v0.1.0-preview.65 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.65/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.65)
 
 解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint。两种模式共用应用内的模型连接。在控制窗口右上角打开「更多选项 → 环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
 
