@@ -59,7 +59,7 @@
 
 ### 下载预览版
 
-[下载 v0.1.0-preview.58 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.58/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.58)
+[下载 v0.1.0-preview.59 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.59/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.59)
 
 解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint、Python 3 + Pillow 和 LibreOffice；模型连接在应用内配置。安装后可点「环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
 
@@ -83,6 +83,8 @@ open "dist/Office Cursor.app"
 ### 第一条建议
 
 使用 Word 时，打开 [Word 示例](Examples/Word-Demo.docx) 的副本，在正文段落内放置光标，选择 Word 模式并核对文件名。输入修改要求，按 ⌘Return 生成建议，在窗口对照原文和建议后点击采纳。
+
+在公开 DOCX 上已验证连续五次采纳，并核对了保存后的正文。切换文件后需重新选择文稿。[Word 实测记录](docs/OFFICE-CURSOR-QA.md#five-word-acceptances-and-switching-files)
 
 使用 PowerPoint 时按以下步骤操作。
 
