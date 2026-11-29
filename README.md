@@ -63,6 +63,8 @@
 
 ## 开始使用
 
+如需登录 Mac 后自动驻留菜单栏，可在「更多选项」勾选「登录 Mac 时启动 Office Cursor」。PowerPoint 的暂停选择会保留到下次启动。
+
 ### 下载预览版
 
 [下载 v0.1.0-preview.68 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.68/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.68)

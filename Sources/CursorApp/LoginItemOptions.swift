@@ -38,13 +38,13 @@ final class LoginItemOptions: NSStackView {
         busy = true
         toggle.isEnabled = false
         queue.async {
-            var failed = false
             if let desired {
-                do { try LoginItemRegistration.setEnabled(desired) }
-                catch { failed = true }
+                // Even a failed request can leave a registration awaiting system approval.
+                try? LoginItemRegistration.setEnabled(desired)
             }
             let status = SMAppService.mainApp.status
-            let showError = failed
+            let registered = status == .enabled || status == .requiresApproval
+            let showError = desired.map { $0 != registered } ?? false
             DispatchQueue.main.async { [weak self] in
                 self?.display(status, failed: showError)
             }
@@ -58,7 +58,7 @@ final class LoginItemOptions: NSStackView {
         toggle.isEnabled = true
         if pending {
             detail.stringValue = "等待 macOS 允许登录启动。"
-        } else if failed || status == .notFound {
+        } else if failed {
             detail.stringValue = "macOS 未能确认登录项。可在系统设置中查看或管理 Office Cursor。"
         } else {
             detail.stringValue = ""

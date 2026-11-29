@@ -21,6 +21,10 @@ jobs:
       - run: ./Scripts/test-offline.sh
       - run: ./Scripts/package-mac.sh
         if: startsWith(github.ref, 'refs/tags/')
+      - name: Verify quiet startup with Office closed
+        if: startsWith(github.ref, 'refs/tags/')
+        run: ./Scripts/test-quiet-start.sh dist/office-cursor-macOS-*.zip
+        timeout-minutes: 2
       - uses: actions/upload-artifact@v4
         if: startsWith(github.ref, 'refs/tags/')
         with:

@@ -4,6 +4,7 @@ import CursorCore
 import MacIntegration
 
 final class Controller: NSObject, NSApplicationDelegate {
+    private let startup = StartupPreferences()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private let status = NSMenuItem(title: "打开要编辑的 PowerPoint 文稿", action: nil, keyEquivalent: "")
     private let toggle = NSMenuItem(title: "开始预测", action: #selector(toggleMonitoring), keyEquivalent: "")
@@ -230,9 +231,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         item.menu = menu
         let initialEditor = OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
         setPhase(.read)
-        let defaults = UserDefaults.standard
-        if !defaults.bool(forKey: "hasOpenedControls") && !defaults.bool(forKey: "hasStartedSession") &&
-            !defaults.bool(forKey: "hasUsedWord") && !ModelSettings.hasSavedConnection {
+        if startup.needsWelcome(hasSavedConnection: ModelSettings.hasSavedConnection) {
             openSetup()
         }
         restoreModelConnection(initialEditor: initialEditor)
@@ -324,9 +323,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 } else if CommandLine.arguments.contains("--start-editing") {
                     self.startEditing()
                 } else {
-                    let defaults = UserDefaults.standard
-                    self.awaitingDocument = defaults.object(forKey: "resumePowerPointOnLaunch") as? Bool
-                        ?? defaults.bool(forKey: "hasStartedSession")
+                    self.awaitingDocument = self.startup.resumesPowerPoint
                     self.setPhase(self.awaitingDocument ? .document : .paused)
                     self.followIdleEditor(editor)
                     if self.host == .powerPoint {
@@ -342,7 +339,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func awaitCurrentDocument() {
         guard !awaitingDocument else { return }
         followsActiveDocument = true
-        UserDefaults.standard.set(true, forKey: "resumePowerPointOnLaunch")
+        startup.resumesPowerPoint = true
         awaitingDocument = true
         setPhase(.document)
         updateSessionControls()
@@ -489,8 +486,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             nativeDocument = document
             nativeProcess = process
             nativeDirectory = session
-            UserDefaults.standard.set(true, forKey: "hasStartedSession")
-            UserDefaults.standard.set(followsActiveDocument, forKey: "resumePowerPointOnLaunch")
+            startup.startedPowerPoint(followingEditor: followsActiveDocument)
             updateSessionControls()
             DispatchQueue.global(qos: .utility).async {
                 var pending = Data()
@@ -689,7 +685,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSetup() {
-        UserDefaults.standard.set(true, forKey: "hasOpenedControls")
+        startup.openedControls()
         updateSessionControls()
         let prefix = phase.rawValue + " · "
         setup.update(status.title.hasPrefix(prefix) ? String(status.title.dropFirst(prefix.count)) : phase.explanation)
@@ -825,7 +821,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         guard modelLookup == nil else { message("正在读取模型连接，请稍候"); return }
         if nativeProcess != nil || awaitingDocument || documentLookup != nil {
-            UserDefaults.standard.set(false, forKey: "resumePowerPointOnLaunch")
+            startup.resumesPowerPoint = false
             stopNativeSession()
             return
         }

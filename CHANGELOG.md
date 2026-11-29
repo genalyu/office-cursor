@@ -1,5 +1,10 @@
 # Changelog
 
+## Office Cursor preview — build 69
+
+- Add optional launch at login for Word and PowerPoint under More options. The switch reads macOS login-item status and offers a System Settings link when approval is needed.
+- Keep Office Cursor in the menu bar on later launches, including after onboarding with no model request. Remember explicit PowerPoint pauses across restarts.
+
 ## Office Cursor preview — build 68
 
 - Review and apply Word's native Heading 1–9 and Normal paragraph styles. The preview shows the outline-level change and the target text. Acceptance checks the document, selection, text, and current style before writing, then verifies Word's result.
