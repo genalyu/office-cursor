@@ -18,17 +18,25 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var host: OfficeHost = .powerPoint
     private var wordDocument: URL?
     private var wordBinding: UUID?
-    private lazy var wordSession = WordSession { [weak self] event in
+    private lazy var wordInline: WordInlineReview = {
+        let panel = WordReviewPanel(owner: self, accept: #selector(acceptWordInline), dismiss: #selector(dismiss))
+        return WordInlineReview(session: wordSession, panel: panel)
+    }()
+    @objc private func acceptWordInline() { wordInline.acceptVisible() }
+    private lazy var wordSession: WordSession = WordSession { [weak self] event in
         guard let self, self.host == .word else { return }
         switch event {
         case .phase(let phase, let detail):
+            self.wordInline.configure(content: nil)
             self.setPhase(phase)
             self.message(detail)
         case .preview(_, let paragraph, let edit, let summary, let picture):
             self.setPhase(.preview)
-            self.message("请核对下方修改。")
-            self.setup.showWordPreview(edit, paragraph: paragraph, summary: summary, picture: picture)
+            self.message("在 Word 左下角核对建议，或在此采纳。")
+            let content = self.setup.showWordPreview(edit, paragraph: paragraph, summary: summary, picture: picture)
+            self.wordInline.configure(content: content, image: picture?.image, sourceURL: picture?.metadata.sourceURL)
         case .documentChanged(let detail):
+            self.wordInline.configure(content: nil)
             self.wordDocument = nil
             self.setPhase(.document)
             self.message(detail)
@@ -98,7 +106,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         bindWordDocument()
     }
 
-    private func bindWordDocument() {
+    private func bindWordDocument(startOnSelection: Bool = false) {
         guard wordBinding == nil, !wordSession.writing, !needsModelUnlock, !connectingModel,
               modelLookup == nil, !terminationPending else { return }
         wordSession.stop()
@@ -118,6 +126,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.wordDocument = url
                     self.setPhase(.ready)
                     self.message("请核对文稿名称，选择正文段落后生成建议。")
+                    if startOnSelection { self.generateWord("") }
                 case .success(nil):
                     self.setPhase(.document)
                     self.message("在 Word 打开 DOCX 后，点击「选择当前文稿」。")
@@ -134,15 +143,43 @@ final class Controller: NSObject, NSApplicationDelegate {
         if host == .word { bindWordDocument() }
     }
 
+    private func resumeInlineWordIfNeeded() {
+        guard host == .word, !wordSession.active, wordBinding == nil, !needsModelUnlock,
+              !connectingModel, modelLookup == nil, !terminationPending,
+              setup.requestedInstruction.isEmpty, [.paused, .document, .ready].contains(phase),
+              let path = UserDefaults.standard.string(forKey: "inlineWordDocument"),
+              NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == "com.microsoft.word" else { return }
+        let token = UUID()
+        wordBinding = token
+        DispatchQueue.global(qos: .userInitiated).async {
+            let url = try? WordBridge.currentDocumentURL()
+            DispatchQueue.main.async {
+                guard self.wordBinding == token else { return }
+                self.wordBinding = nil
+                self.updateSessionControls()
+                guard self.host == .word, !self.wordSession.active, !self.terminationPending,
+                      self.setup.requestedInstruction.isEmpty, let url,
+                      UserDefaults.standard.string(forKey: "inlineWordDocument") == path,
+                      url.resolvingSymlinksInPath().path == path,
+                      NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == "com.microsoft.word" else { return }
+                self.wordDocument = url
+                self.generateWord("")
+            }
+        }
+    }
+
     private func generateWord(_ instruction: String) {
         guard !wordSession.writing, !connectingModel, modelLookup == nil else { return }
         guard let wordDocument else { bindWordDocument(); return }
         setup.didSubmit(instruction)
         awaitingDocument = false
-        if let api { wordSession.start(WordAPIPredictor(settings: api), document: wordDocument, instruction: instruction) }
+        let predictor: WordAPIPredictor
+        if let api { predictor = WordAPIPredictor(settings: api) }
         else if !ModelSettings.hasSavedConnection, let cli = CodexInstallation.executable() {
-            wordSession.start(WordAPIPredictor(executable: cli), document: wordDocument, instruction: instruction)
-        } else { setPhase(.error); message("请在模型连接中配置或解锁现有连接。") }
+            predictor = WordAPIPredictor(executable: cli)
+        } else { setPhase(.error); message("请在模型连接中配置或解锁现有连接。"); return }
+        UserDefaults.standard.set(wordDocument.resolvingSymlinksInPath().path, forKey: "inlineWordDocument")
+        wordSession.start(predictor, document: wordDocument, instruction: instruction)
     }
 
     private var documentLookup: UUID?
@@ -241,6 +278,10 @@ final class Controller: NSObject, NSApplicationDelegate {
             guard let self else { return }
             let editor = OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
             self.followIdleEditor(editor)
+            if self.host == .word {
+                self.wordInline.focusChanged()
+                self.resumeInlineWordIfNeeded()
+            }
             if let directory = self.nativeDirectory { self.updateWorkerFocus(in: directory) }
             self.updateTimer()
             if self.frontmost {
@@ -326,6 +367,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.awaitingDocument = self.startup.resumesPowerPoint
                     self.setPhase(self.awaitingDocument ? .document : .paused)
                     self.followIdleEditor(editor)
+                    self.resumeInlineWordIfNeeded()
                     if self.host == .powerPoint {
                         self.message(self.awaitingDocument ? "等待 PowerPoint 前台文稿。" : "在 PowerPoint 打开本地 PPTX 后开始预测。")
                         self.checkForDocument()
@@ -614,7 +656,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         setup.wordDocumentButton.isEnabled = wordBinding == nil && !connectingModel && !wordSession.writing
         setup.setConnecting(connectingModel)
         setup.setStopping(stoppingNativeSession)
-        toggle.isEnabled = !stoppingNativeSession && !connectingModel && modelLookup == nil
+        toggle.isEnabled = !stoppingNativeSession && !connectingModel && modelLookup == nil && wordBinding == nil
         retryItem.isEnabled = !stoppingNativeSession
         retryItem.isHidden = nativeProcess == nil && failedContext == nil
         retryItem.title = nativeProcess != nil ? "重新预测当前页" : "重试上次预测"
@@ -797,6 +839,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             invalidate()
             if frontmost { show(state, proposal) } else { hiddenSuggestion = (state, proposal) }
         }
+        if host == .word { wordInline.shortcutChanged() }
         if nativeProcess != nil { sendSessionCommand("refresh-shortcut") }
     }
 
@@ -817,7 +860,15 @@ final class Controller: NSObject, NSApplicationDelegate {
             connect(request)
             return
         }
-        if host == .word { if wordSession.active { wordSession.stop() } else { generateWord(setup.requestedInstruction) }; return }
+        if host == .word {
+            if wordSession.active {
+                UserDefaults.standard.removeObject(forKey: "inlineWordDocument")
+                wordSession.stop()
+            } else if NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == "com.microsoft.word" {
+                bindWordDocument(startOnSelection: true)
+            } else { generateWord(setup.requestedInstruction) }
+            return
+        }
         guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
         guard modelLookup == nil else { message("正在读取模型连接，请稍候"); return }
         if nativeProcess != nil || awaitingDocument || documentLookup != nil {

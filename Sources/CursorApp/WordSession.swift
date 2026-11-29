@@ -16,6 +16,8 @@ final class WordSession {
     private var token = UUID()
     private var run: PredictionRun?
     private var pending: (WordSnapshot, WordPrediction, WordPicture?)?
+    private var baseline: WordSnapshot?
+    private var checking = false
     private var model: WordAPIPredictor?
     private var document: URL?
     private var instruction = ""
@@ -32,6 +34,8 @@ final class WordSession {
         run?.cancel()
         run = nil
         pending = nil
+        baseline = nil
+        checking = false
         model = nil
         dismissed = []
         active = false
@@ -51,6 +55,9 @@ final class WordSession {
         guard let model, let document else { return }
         let generation = UUID(), run = PredictionRun()
         token = generation
+        baseline = nil
+        checking = false
+        pending = nil
         self.run = run
         active = true
         let instruction = instruction, dismissed = dismissed
@@ -102,15 +109,49 @@ final class WordSession {
                 self.run = nil
                 switch result {
                 case .success(let (state, prediction, picture)):
+                    self.baseline = state
                     if let edit = prediction.edits.first, let paragraph = state.paragraphs.first(where: { $0.start == edit.paragraphStart }) {
                         self.pending = (state, prediction, picture)
                         self.notify(.preview(URL(fileURLWithPath: state.document).lastPathComponent, paragraph, edit, prediction.summary, picture))
                     } else {
-                        self.active = false
                         self.notify(.phase(.ready, prediction.summary))
                     }
                 case .failure(let error):
                     self.finish(with: error)
+                }
+            }
+        }
+    }
+
+    /// Run only after foreground input settles, focus returns, or a visible review expires.
+    /// Reading an unchanged snapshot never asks the model again.
+    var canRecheck: Bool { active && !writing && run == nil }
+
+    func recheck(whileCurrent: @escaping () -> Bool, completion: @escaping (Bool) -> Void) {
+        guard active, !writing, run == nil, !checking, let document else { completion(false); return }
+        guard let baseline else { generate(expected: nil); completion(false); return }
+        let generation = token
+        checking = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try WordBridge.capture(in: document) }
+            DispatchQueue.main.async {
+                guard self.token == generation else { completion(false); return }
+                self.checking = false
+                guard self.active, !self.writing, whileCurrent() else { completion(false); return }
+                switch result {
+                case .success(let current?) where current == baseline:
+                    completion(true)
+                case .success(.some):
+                    self.instruction = ""
+                    self.dismissed = []
+                    self.generate(expected: nil)
+                    completion(false)
+                case .success(nil):
+                    self.finish(with: Failure.openDocument)
+                    completion(false)
+                case .failure(let error):
+                    self.finish(with: error)
+                    completion(false)
                 }
             }
         }
@@ -154,6 +195,14 @@ final class WordSession {
     }
 
     private func finish(with error: Error) {
+        baseline = nil
+        pending = nil
+        if (error as? Failure) == .changed || error is WordStaleSelection {
+            instruction = ""
+            dismissed = []
+            notify(.phase(.ready, "正文或选区已变化，继续为当前段落预测。"))
+            return
+        }
         active = false
         if error is WordDocumentChanged {
             notify(.documentChanged(error.localizedDescription))

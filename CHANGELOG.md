@@ -1,5 +1,9 @@
 # Changelog
 
+## Office Cursor preview — build 71
+
+- Word shows a nonactivating lower-left review card. Accept with Tab, continue editing to refresh the suggestion, or leave the card for 15 seconds to request another. Start or pause from the menu bar. Word keeps keyboard focus and verifies the target again before writing.
+
 ## Office Cursor preview — build 70
 
 - When the first Commons results yield no usable picture, Word and PowerPoint now search the public-domain and CC0 index once with the same keywords. Each candidate still needs a verified source, eligible license and decodable thumbnail. Successful searches skip this extra request.

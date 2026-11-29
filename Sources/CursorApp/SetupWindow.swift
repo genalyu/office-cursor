@@ -204,32 +204,32 @@ final class SetupWindow: NSWindow {
         editorButton.title = word ? "返回 Word" : "返回 PowerPoint"
         instruction.editor.placeholder = word ? "例如：精简当前段落，保留数字和专有名词" : "例如：把标题改为市场分析，或添加太阳能电站照片"
         privacy.stringValue = word ? "当前段落、附近上下文和要求会发送给模型。配图时使用主题关键词搜索公开图片。" : "当前页与最近编辑会发送给模型。需要素材时自动联网搜索。"
-        for option in [assetsButton, includePage, tabOption] { option.isHidden = word }
+        for option in [assetsButton, includePage] { option.isHidden = word }
         clearPreview()
     }
 
-    func showWordPreview(_ edit: WordTextEdit, paragraph: WordParagraph, summary: String, picture: WordPicture?) {
+    func showWordPreview(_ edit: WordTextEdit, paragraph: WordParagraph, summary: String, picture: WordPicture?) -> NSAttributedString {
         if let picture {
             wordScroll.isHidden = true
             previewImage.isHidden = false
             let anchor = String(paragraph.text.dropLast().prefix(42))
             let caption = "插入到「" + anchor + "」之后\n" + picture.metadata.title + " · " + picture.metadata.license
             showPreview(image: picture.image, summary: caption, direct: true, source: picture.metadata.sourceURL)
-            return
+            return NSAttributedString(string: caption, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
         }
         previewImage.isHidden = true
         wordScroll.isHidden = false
         let content: NSAttributedString
         let textAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.labelColor]
         switch edit.operation {
-        case .insertImageAfter: return
+        case .insertImageAfter: return NSAttributedString(string: summary)
         case .setHeadingLevel:
-            guard let from = paragraph.outlineLevel, let to = edit.headingLevel else { return }
+            guard let from = paragraph.outlineLevel, let to = edit.headingLevel else { return NSAttributedString(string: summary) }
             func label(_ level: Int) -> String { level == 0 ? "正文" : "标题 " + String(level) }
             let title = label(from) + " → " + label(to) + "（使用文稿样式）"
             content = NSAttributedString(string: title + "\n\n" + String(paragraph.text.dropLast()), attributes: textAttributes)
         case .setAlignment:
-            guard let from = paragraph.alignment, let to = WordAlignment(rawValue: edit.after) else { return }
+            guard let from = paragraph.alignment, let to = WordAlignment(rawValue: edit.after) else { return NSAttributedString(string: summary) }
             let detail = to == .distributed ? "（字间距以 Word 排版为准）" : ""
             let preview = NSMutableAttributedString(string: from.label + " → " + to.label + detail + "\n\n",
                                                     attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
@@ -259,6 +259,7 @@ final class SetupWindow: NSWindow {
         reviewStack.isHidden = false
         updateActions()
         fitContent()
+        return content
     }
 
     func setRunning(_ running: Bool, canRetry: Bool, model: String, document: String?, needsUnlock: Bool) {
