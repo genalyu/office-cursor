@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.0 preview — build 54
+
+- Use Qwen4-Max non-thinking mode only for the focused post-search image choice on the supported Aliyun API connection. General editing, no-fit fallback and correction attempts retain their existing reasoning mode; other providers/models and CLI behavior are unchanged.
+- Keep strict selection validation, current-page checks and native acceptance. An invalid fast choice enters the existing bounded correction path with normal reasoning.
+- Add provider-payload and correction-mode coverage. A four-call same-input live comparison averaged 3.90 s for non-thinking selection versus 5.08 s for low-effort thinking; this small sample is not a general latency guarantee. A separate normal run inserted the searched photo, preserved all existing objects and continued automatically. See `docs/PERFORMANCE.md`.
+
 ## 0.1.0 preview — build 53
 
 - Give post-search image selection a focused three-field response schema and layout/history context without full DrawingML. Keep every candidate image, source attribution, request and dismissal context.

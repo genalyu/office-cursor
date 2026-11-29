@@ -22,7 +22,7 @@ class InstructionTests(unittest.TestCase):
             dict(summary="搜图", drawing="", replaceID=None, imageSearch="solar power"),
             dict(summary="添加照片", referenceID="reference-0",
                  placement=dict(x=10,y=10,width=100,height=100))])
-        def model(*args):
+        def model(*args, **kwargs):
             clock[0] += 2
             return next(answers)
         def search(query, directory, verify):

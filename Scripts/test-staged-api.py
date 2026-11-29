@@ -65,6 +65,29 @@ class StagedAPITests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.predict()
 
+    def test_non_thinking_is_limited_to_qwen4_selection(self):
+        self.response.read.return_value = b'{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}'
+        for model in ("qwen4-max", "another-model"):
+            for fast in (False, True):
+                with self.subTest(model=model, fast=fast):
+                    settings = dict(model=model, key="test", baseURL="https://dashscope.aliyuncs.com/compatible-mode/v1")
+                    api_proposal(settings, "instructions", "history", [], {}, fast_selection=fast)
+                    payload = json.loads(self.connection.request.call_args.kwargs["body"])
+                    if model == "qwen4-max" and fast:
+                        self.assertIs(payload["enable_thinking"], False)
+                        self.assertNotIn("reasoning_effort", payload)
+                    elif model == "qwen4-max":
+                        self.assertEqual(payload["reasoning_effort"], "low")
+                        self.assertNotIn("enable_thinking", payload)
+                    else:
+                        self.assertNotIn("enable_thinking", payload)
+                        self.assertNotIn("reasoning_effort", payload)
+        self.response.read.return_value = b'{"status":"completed","output":[{"content":[{"type":"output_text","text":"{}"}]}]}'
+        api_proposal(dict(model="qwen4-max", key="test"), "instructions", "history", [], {}, fast_selection=True)
+        payload = json.loads(self.connection.request.call_args.kwargs["body"])
+        self.assertNotIn("enable_thinking", payload)
+        self.assertNotIn("reasoning_effort", payload)
+
     def test_only_model_content_is_classified_for_immediate_repair(self):
         self.response.read.return_value = json.dumps({"status":"completed","output":[
             {"content":[{"type":"output_text","text":"not a JSON proposal"}]}]})

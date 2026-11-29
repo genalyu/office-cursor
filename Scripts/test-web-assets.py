@@ -64,7 +64,7 @@ class WebAssetTests(unittest.TestCase):
             if fail:
                 responses[1].update(replaceID=None, drawing="", imageSearch=None)
             calls = []
-            def model(settings, instructions, context, images, schema):
+            def model(settings, instructions, context, images, schema, **options):
                 calls.append((json.loads(context), images, schema))
                 return responses[len(calls)-1]
             def render(baseline, selector, fragment, output, replace_id, **kwargs):

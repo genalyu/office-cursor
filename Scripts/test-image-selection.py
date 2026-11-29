@@ -26,7 +26,7 @@ class ImageSelectionTests(unittest.TestCase):
             with self.subTest(candidate=candidate), self.assertRaises(staging.InvalidProposalError):
                 staging.selected_image_proposal(candidate, [dict(id="reference-0")])
 
-    def run_selection(self, cli=False, decline=False, stale=False):
+    def run_selection(self, cli=False, decline=False, stale=False, repair=False):
         source = Path(__file__).resolve().parents[1] / "Examples/Tab-Demo.pptx"
         state = dict(document=str(source), slideID=256, width=720, height=540,
                      selectedIDs=[], editingText=False, objects=[
@@ -48,8 +48,11 @@ class ImageSelectionTests(unittest.TestCase):
                          dict(summary="无合适照片", referenceID=None, placement=None) if decline else selection]
             if decline:
                 responses.append(dict(summary="保留当前页，未找到合适照片", drawing="", replaceID=None, imageSearch=None))
+            if repair:
+                responses = [responses[0], dict(selection, referenceID="invented"), responses[0], selection]
             calls = []
-            def model(settings, instructions, context, images, schema):
+            def model(settings, instructions, context, images, schema, **options):
+                self.assertEqual(options, {"fast_selection": True} if len(calls) == 1 else {})
                 calls.append((instructions, json.loads(context), list(images), copy.deepcopy(schema)))
                 return copy.deepcopy(responses[len(calls)-1])
             def command(args, **kwargs):
@@ -86,7 +89,7 @@ class ImageSelectionTests(unittest.TestCase):
                                             check_current=check, user_instruction="在下方插入太阳能照片，保留已有内容",
                                             dismissed=["覆盖已有标签"])
             self.assertEqual(source.read_bytes(), initial_bytes)
-            self.assertEqual(len(calls), 2 if stale or not decline else 3)
+            self.assertEqual(len(calls), 4 if repair else (2 if stale or not decline else 3))
             if stale or decline:
                 renderer.assert_not_called()
             else:
@@ -109,6 +112,7 @@ class ImageSelectionTests(unittest.TestCase):
                 metrics = json.loads((root / "out/metrics.json").read_text())
                 self.assertEqual(metrics["modelStages"], ["edit", "image-selection"])
                 self.assertEqual(metrics["modelImageCounts"], [0, 1])
+                self.assertEqual(metrics["repairAttempts"], int(repair))
                 self.assertLess(metrics["modelTextBytes"][1], metrics["modelTextBytes"][0] / 2)
 
     def test_api_preserves_intent_images_and_exact_pptx_output(self):
@@ -124,6 +128,9 @@ class ImageSelectionTests(unittest.TestCase):
     def test_stale_page_stops_before_fallback_or_render(self):
         self.run_selection(stale=True)
         self.run_selection(decline=True, stale=True)
+
+    def test_invalid_fast_selection_repairs_with_normal_reasoning(self):
+        self.run_selection(repair=True)
 
 
 if __name__ == "__main__":

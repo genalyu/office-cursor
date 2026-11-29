@@ -1031,7 +1031,7 @@ def selected_image_proposal(selection, catalog):
     return dict(selection, drawing="", replaceID=None)
 
 
-def api_proposal(settings, instructions, context, images, schema):
+def api_proposal(settings, instructions, context, images, schema, *, fast_selection=False):
     content = [{"type": "input_text", "text": context}]
     for image in images:
         encoded = base64.b64encode(Path(image).read_bytes()).decode("ascii")
@@ -1052,7 +1052,12 @@ def api_proposal(settings, instructions, context, images, schema):
             {"role": "system", "content": instructions + "\nReturn one JSON object matching: " + json.dumps(schema)},
             {"role": "user", "content": parts}]}
         if settings["model"] == "qwen4-max":
-            payload["reasoning_effort"] = "low"
+            if fast_selection:
+                # Qwen4 supports per-request non-thinking mode. Limit it to the
+                # focused image decision; general edits and repairs retain low effort.
+                payload["enable_thinking"] = False
+            else:
+                payload["reasoning_effort"] = "low"
     conn = http.client.HTTPSConnection(host, timeout=90)
     try:
         conn.request("POST", base.path + ("/chat/completions" if aliyun else "/responses"), body=json.dumps(payload).encode(),
@@ -1282,7 +1287,8 @@ def _predict_preview_once(source, selector, history_file, output, references=(),
                 (instructions + model_context + json.dumps(response_schema)).encode("utf-8")))
             started = time.monotonic()
             if api:
-                answer = api_proposal(api, instructions, model_context, model_flags[1::2], response_schema)
+                selection_options = {"fast_selection": True} if stage == "image-selection" and repair_kind is None else {}
+                answer = api_proposal(api, instructions, model_context, model_flags[1::2], response_schema, **selection_options)
             else:
                 schema_file.write_text(json.dumps(response_schema))
                 result.unlink(missing_ok=True)

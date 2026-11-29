@@ -44,7 +44,7 @@ def main():
         spec.loader.exec_module(module)
         calls = []
 
-        def model(settings, instructions, context, images, schema):
+        def model(settings, instructions, context, images, schema, **options):
             calls.append(dict(textBytes=len((instructions + context + json.dumps(schema)).encode()),
                               responseFields=len(schema["properties"]), imageCount=len(images)))
             if len(calls) == 1:
