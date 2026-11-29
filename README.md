@@ -16,7 +16,7 @@
 
 **Office Cursor 是用于 Microsoft Word 和 PowerPoint 的开源 macOS 编辑助手。** 在同一个窗口选择应用、提出要求、核对预览并采纳。
 
-- **Word**：选择正文段落，可以改写文字、在前后插入新段落、调整段落对齐方式，或让模型为这一段搜索配图。预览会显示文字对照、插入位置、对齐变化或带来源的图片，点击采纳后继续协作。
+- **Word**：选择正文段落，可以改写文字、在前后插入新段落、调整对齐方式、把正文设为标题，或让模型为这一段搜索配图。预览会显示文字对照、插入位置、标题级别、对齐变化或带来源的图片，点击采纳后继续协作。
 - **PowerPoint**：在左下角查看当前页的修改建议，按 Tab 或点击采纳。需要配图时可自动搜索公开素材。
 
 [观看 Word 段落改写演示](https://genalyu.github.io/office-cursor/#word) · [观看 PowerPoint 连续采纳](https://genalyu.github.io/office-cursor/#demo)

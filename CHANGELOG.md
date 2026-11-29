@@ -1,5 +1,9 @@
 # Changelog
 
+## Office Cursor preview — build 68
+
+- Review and apply Word's native Heading 1–9 and Normal paragraph styles. The preview shows the outline-level change and the target text. Acceptance checks the document, selection, text, and current style before writing, then verifies Word's result.
+
 ## Office Cursor preview — build 67
 
 - Opening the Word controls with an empty draft now identifies the first local DOCX in the background and displays its filename. The user can submit directly after checking the target.

@@ -55,6 +55,20 @@ for op in ["insertBefore", "insertAfter"] {
 }
 let alignedRaw = raw.replacingOccurrences(of: #""style":null"#, with: #""style":null,"alignment":"left""#)
 let aligned = try JSONDecoder().decode(WordSnapshot.self, from: Data(alignedRaw.utf8))
+let numbered = try JSONDecoder().decode(WordSnapshot.self, from: Data(raw.replacingOccurrences(of: #""style":null"#, with: #""style":"正文","outlineLevel":0"#).utf8))
+let heading = #"{"summary":"Apply heading","edits":[{"operation":"setHeadingLevel","paragraphStart":10,"before":"0","after":"2"}]}"#
+for level in 1...9 {
+    let input = heading.replacingOccurrences(of: #""after":"2""#, with: "\"after\":\"" + String(level) + "\"")
+    let applied = try WordPrediction.read(Data(input.utf8), for: numbered, requireOperation: true)
+    precondition(applied.edits[0].headingLevel == level)
+}
+for invalid in ["0", "10", "-1", "+1", "01", "style heading1", ""] {
+    let input = heading.replacingOccurrences(of: #""after":"2""#, with: "\"after\":\"" + invalid + "\"")
+    do { _ = try WordPrediction.read(Data(input.utf8), for: numbered); fatalError("Invalid heading level") } catch {}
+}
+do { _ = try WordPrediction.read(Data(heading.utf8), for: baseline); fatalError("Missing heading baseline") } catch {}
+let unknownStyle = try JSONDecoder().decode(WordSnapshot.self, from: Data(raw.replacingOccurrences(of: #""style":null"#, with: #""style":null,"outlineLevel":0"#).utf8))
+do { _ = try WordPrediction.read(Data(heading.utf8), for: unknownStyle); fatalError("Missing style baseline") } catch {}
 let fmt = #"{"summary":"Center","edits":[{"operation":"setAlignment","paragraphStart":10,"before":"left","after":"center"}]}"#
 for target in ["center", "right", "justified", "distributed"] {
     let value = fmt.replacingOccurrences(of: "center", with: target)

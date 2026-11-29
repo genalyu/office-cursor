@@ -222,6 +222,11 @@ final class SetupWindow: NSWindow {
         let textAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.labelColor]
         switch edit.operation {
         case .insertImageAfter: return
+        case .setHeadingLevel:
+            guard let from = paragraph.outlineLevel, let to = edit.headingLevel else { return }
+            func label(_ level: Int) -> String { level == 0 ? "正文" : "标题 " + String(level) }
+            let title = label(from) + " → " + label(to) + "（使用文稿样式）"
+            content = NSAttributedString(string: title + "\n\n" + String(paragraph.text.dropLast()), attributes: textAttributes)
         case .setAlignment:
             guard let from = paragraph.alignment, let to = WordAlignment(rawValue: edit.after) else { return }
             let detail = to == .distributed ? "（字间距以 Word 排版为准）" : ""

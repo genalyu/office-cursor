@@ -1,9 +1,11 @@
 // Run after word.js in the same VM. This fixture mirrors Word's exclusive story end.
 const assert = require("node:assert/strict");
 const path = "/tmp/public.docx";
-let body, anchor, writes, reads, alignments;
+let body, anchor, writes, reads, alignments, levels;
+function localStyle(level) { return level ? "标题 " + level : "正文"; }
 const doc = {
     inlineShapes: [],
+    wordStyles: {byId: id => ({nameLocal: () => localStyle(-1 - id)})},
     posixFullName: () => path, name: () => "public.docx",
     textObject: {content: () => { reads++; return body; }, endOfContent: () => body.length},
     trackRevisions: () => false, protectionType: () => "no document protection"
@@ -19,7 +21,13 @@ function range(start, end) {
     };
 }
 function paragraphAt(start) {
-    return {textObject: range(start, body.indexOf("\r", start) + 1), style: () => "Normal",
+    return {textObject: range(start, body.indexOf("\r", start) + 1),
+        get style() { return Object.assign(() => null, {nameLocal: () => localStyle(levels.get(start) || 0)}); },
+        set style(value) {
+            const level = value === "style normal" ? 0 : Number(/^style heading([1-9])$/.exec(value)[1]);
+            levels.set(start, level); writes++;
+        },
+        outlineLevel: () => levels.get(start) ? "outline level" + levels.get(start) : "outline level body text",
         get alignment() { return () => alignments.get(start) || "align paragraph left"; },
         set alignment(value) { alignments.set(start, value); writes++; }};
 }
@@ -36,7 +44,7 @@ function Application() {
 const ObjC = {import() {}, unwrap: value => value};
 const $ = {NSURL: {fileURLWithPath: path => ({URLByResolvingSymlinksInPath: {standardizedURL: {path}}})}};
 function prepare(text, index) {
-    body = text; anchor = index; reads = 0; writes = 0; alignments = new Map();
+    body = text; anchor = index; reads = 0; writes = 0; alignments = new Map(); levels = new Map();
 }
 for (const [initial, index, operation, after, expected] of [
     ["标题🌱\r正文\r", 0, "insertBefore", "前言", "前言\r标题🌱\r正文\r"],
@@ -69,3 +77,17 @@ assert.equal(writes, 1);
 alignments.set(7, "align paragraph right");
 assert.throws(() => apply(change), /WORD_STALE/);
 assert.equal(writes, 1);
+
+prepare("Earlier\rTarget 🌱\rLater\r", 8);
+for (const level of [1, 2, 9, 0]) {
+    const baseline = capture(path), target = baseline.paragraphs[0];
+    const request = {baseline, proposal: {edits: [{operation: "setHeadingLevel", paragraphStart: target.start,
+        before: String(target.outlineLevel), after: String(level)}]}};
+    const updated = apply(request);
+    assert.equal(updated.body, baseline.body);
+    assert.equal(updated.paragraphs[0].style, localStyle(level));
+    assert.equal(updated.paragraphs[0].outlineLevel, level);
+    assert.deepEqual([...levels.keys()], [8]);
+    assert.throws(() => apply(request), /WORD_STALE/);
+}
+assert.equal(writes, 4);

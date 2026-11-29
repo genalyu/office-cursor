@@ -1,6 +1,12 @@
 // Native Microsoft Word adapter. Document paths and full text remain local.
 function textValue(value) { return value == null ? "" : String(value); }
 function paragraphStyle(paragraph) {
+    // Resolve the property on the paragraph. The detached style reference
+    // returned for a selection range can have an invalid Word collection parent.
+    try {
+        const name = paragraph.style.nameLocal();
+        if (typeof name === "string" && name.length) return name;
+    } catch (_) {}
     const value = paragraph.style();
     return typeof value === "string" && value !== "null" && value.length ? value : null;
 }
@@ -11,6 +17,13 @@ const wordAlignments = {
 function paragraphAlignment(paragraph) {
     const native = String(paragraph.alignment());
     return Object.keys(wordAlignments).find(key => wordAlignments[key] === native) || null;
+}
+function paragraphOutlineLevel(paragraph) {
+    let value;
+    try { value = String(paragraph.outlineLevel()); } catch (_) { return null; }
+    if (value === "outline level body text") return 0;
+    const match = /^outline level([1-9])$/.exec(value);
+    return match ? Number(match[1]) : null;
 }
 function sameDocument(path, expected) {
     if (path === expected) return true;
@@ -42,7 +55,7 @@ function capture(expectedDocument) {
         if (value.length > 12000) throw Error("当前段落过长，请先拆分段落再生成建议。");
         const start = Number(text.startOfContent()), end = Number(text.endOfContent());
         if (body.slice(start, end) !== value) throw Error("WORD_STALE");
-        paragraphs.push({start, end, text: value, style: paragraphStyle(paragraph), alignment: paragraphAlignment(paragraph)});
+        paragraphs.push({start, end, text: value, style: paragraphStyle(paragraph), alignment: paragraphAlignment(paragraph), outlineLevel: paragraphOutlineLevel(paragraph)});
     }
     const first = paragraphs[0], last = paragraphs[paragraphs.length - 1];
     if (!first || !last) return null;
@@ -61,7 +74,8 @@ function sameBaseline(a, b) {
         a.trackRevisions !== b.trackRevisions || a.protection !== b.protection) return false;
     const paragraphs = value => value.paragraphs.map(p => [p.start, p.end, p.text, p.style || null]);
     return JSON.stringify(paragraphs(a)) === JSON.stringify(paragraphs(b)) &&
-        b.paragraphs.every((p, i) => p.alignment == null || p.alignment === a.paragraphs[i].alignment);
+        b.paragraphs.every((p, i) => (p.alignment == null || p.alignment === a.paragraphs[i].alignment) &&
+            (p.outlineLevel == null || p.outlineLevel === a.paragraphs[i].outlineLevel));
 }
 
 function mutationRange(operation, edit, paragraph) {
@@ -153,7 +167,7 @@ function apply(request) {
     if (!request.proposal || request.proposal.edits.length !== 1) throw Error("WORD_UNSUPPORTED");
     const edit = request.proposal.edits[0];
     const operation = edit.operation === undefined ? "replaceText" : edit.operation;
-    if (!["replaceText", "insertBefore", "insertAfter", "setAlignment", "insertImageAfter"].includes(operation)) throw Error("WORD_UNSUPPORTED");
+    if (!["replaceText", "insertBefore", "insertAfter", "setAlignment", "setHeadingLevel", "insertImageAfter"].includes(operation)) throw Error("WORD_UNSUPPORTED");
     const matches = current.paragraphs.filter(p => p.start === edit.paragraphStart);
     if (matches.length !== 1) throw Error("WORD_STALE");
     const paragraph = matches[0];
@@ -166,6 +180,25 @@ function apply(request) {
     if (operation === "insertImageAfter") {
         if (!request.image || paragraph.text.slice(0, -1) !== edit.before) throw Error("WORD_UNSUPPORTED");
         return insertImage(word, doc, baseline, paragraph, request.image);
+    }
+    if (operation === "setHeadingLevel") {
+        if (!paragraph.style || paragraph.outlineLevel == null || edit.before !== String(paragraph.outlineLevel) ||
+            typeof edit.after !== "string" || !/^[0-9]$/.test(edit.after) || edit.before === edit.after) throw Error("WORD_UNSUPPORTED");
+        const level = Number(edit.after);
+        // Word's stable built-in style IDs are -1 (Normal), -2 ... -10 (Heading 1 ... 9).
+        const targetStyle = doc.wordStyles.byId(-1 - level).nameLocal();
+        if (typeof targetStyle !== "string" || !targetStyle.length) throw Error("WORD_UNSUPPORTED");
+        const target = word.createRange(doc, {start: paragraph.start, end: paragraph.start}).paragraphs[0];
+        if (!sameBaseline(capture(baseline.document), baseline)) throw Error("WORD_STALE");
+        target.style = level === 0 ? "style normal" : "style heading" + level;
+        // Alignment can be inherited from the new style. Other selected paragraphs
+        // must keep their styles, outline levels and alignment, and all text must match.
+        const expected = Object.assign({}, current, {paragraphs: current.paragraphs.map(p =>
+            p.start === paragraph.start ? Object.assign({}, p, {style: targetStyle, outlineLevel: level, alignment: null}) : p)});
+        let result;
+        try { result = capture(baseline.document); } catch (_) { throw Error("WORD_WRITE_UNCONFIRMED"); }
+        if (!sameBaseline(result, expected)) throw Error("WORD_WRITE_UNCONFIRMED");
+        return result;
     }
     if (operation === "setAlignment") {
         if (paragraph.alignment !== edit.before || !Object.prototype.hasOwnProperty.call(wordAlignments, edit.before) ||

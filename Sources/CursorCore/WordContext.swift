@@ -9,6 +9,7 @@ public struct WordParagraph: Codable, Equatable, Sendable {
     public let text: String
     public let style: String?
     public let alignment: WordAlignment?
+    public let outlineLevel: Int?
 }
 
 /// Full body text stays local for freshness checks; only the bounded context is sent.
