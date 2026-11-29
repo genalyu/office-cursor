@@ -6,6 +6,11 @@ public struct WordImageFragment: Encodable {
     public init(file: URL, description: String) { self.path = file.path; self.description = description }
 }
 
+public struct WordDocumentChanged: LocalizedError {
+    public init() {}
+    public var errorDescription: String? { "Word 当前文稿已切换。请核对文件，再点击「选择当前文稿」。" }
+}
+
 public enum WordBridge {
     public static func currentDocumentURL() throws -> URL? {
         guard let path: String = try run(["document"]) else { return nil }
@@ -42,7 +47,7 @@ public enum WordBridge {
         let data = try BridgeProcess.collect(process, arguments: arguments, applicationName: "Word")
         guard process.terminationStatus == 0 else {
             let detail = String(decoding: data, as: UTF8.self)
-            if detail.contains("WORD_DOCUMENT_CHANGED") { throw BridgeFailure("Word 当前文稿已切换。请核对文件，再点击「选择当前文稿」。") }
+            if detail.contains("WORD_DOCUMENT_CHANGED") { throw WordDocumentChanged() }
             if detail.contains("WORD_STALE") { throw BridgeFailure("Word 文稿、选区或内容已变化。本条建议未写入，请重新生成。") }
             if detail.contains("WORD_UNSUPPORTED") { throw BridgeFailure("当前内容需要保留复杂结构或修订记录，暂不能直接采纳此修改。") }
             if arguments.first == "apply" { throw BridgeFailure("Word 未确认写入结果。请先核对实际内容，再重新生成建议。") }

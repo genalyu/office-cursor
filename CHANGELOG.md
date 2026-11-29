@@ -1,5 +1,10 @@
 # Changelog
 
+## Office Cursor preview — build 67
+
+- Opening the Word controls with an empty draft now identifies the first local DOCX in the background and displays its filename. The user can submit directly after checking the target.
+- If the active Word file changes during a request or before acceptance, show document selection beside the retained draft so the user can choose the new target.
+
 ## Office Cursor preview — build 66
 
 - A saved model connection that needs Keychain access now shows an unlock action in the control window and menu. The window follows Word and PowerPoint while idle and keeps an unfinished request when authorization fails.

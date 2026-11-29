@@ -16,7 +16,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     @objc private func openEnvironment() { environmentWindow.show(for: host) }
     private var host: OfficeHost = .powerPoint
     private var wordDocument: URL?
-    private var wordBinding = UUID()
+    private var wordBinding: UUID?
     private lazy var wordSession = WordSession { [weak self] event in
         guard let self, self.host == .word else { return }
         switch event {
@@ -27,6 +27,10 @@ final class Controller: NSObject, NSApplicationDelegate {
             self.setPhase(.preview)
             self.message("请核对下方修改。")
             self.setup.showWordPreview(edit, paragraph: paragraph, summary: summary, picture: picture)
+        case .documentChanged(let detail):
+            self.wordDocument = nil
+            self.setPhase(.document)
+            self.message(detail)
         case .accepted(let instruction):
             UserDefaults.standard.set(true, forKey: "hasUsedWord")
             self.setup.clearInstruction(ifMatching: instruction)
@@ -59,7 +63,7 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private func showHost(_ target: OfficeHost, userSelected: Bool = true) {
         host = target
-        wordBinding = UUID()
+        wordBinding = nil
         setup.setWordMode(target == .word)
         if needsModelUnlock {
             setPhase(.locked)
@@ -69,7 +73,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         if target == .word {
             setPhase(wordDocument == nil ? .document : .ready)
             message(wordDocument == nil ? "点击「选择当前文稿」以开始 Word 编辑。" : "请核对已选择的 Word 文稿，然后生成建议。")
-            if userSelected { bindWordDocument() }
+            if userSelected { bindWordDocument() } else { prepareVisibleWordDocument() }
         } else {
             setPhase(awaitingDocument ? .document : .paused)
             message(awaitingDocument ? "等待 PowerPoint 前台文稿。" : "打开本地 PPTX 后开始预测。")
@@ -78,16 +82,24 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func followIdleEditor(_ editor: OfficeHost?) {
-        guard let editor, editor != host, [.paused, .document, .ready, .locked].contains(phase),
+        let identifyingWord = wordBinding != nil || (host == .word && wordDocument == nil && phase == .readFailed)
+        guard let editor, editor != host, [.paused, .document, .ready, .locked].contains(phase) || identifyingWord,
               nativeProcess == nil, !wordSession.active, !monitoring, !applying,
               locationRequest == nil, documentLookup == nil, !connectingModel, modelLookup == nil,
               !terminationPending, setup.requestedInstruction.isEmpty, imageImport == nil, images.isEmpty else { return }
-        // A foreground change selects the editor only. Word keeps its explicit document binding.
+        // Keep an established Word target until the user chooses another document.
         showHost(editor, userSelected: false)
     }
 
+    private func prepareVisibleWordDocument() {
+        guard host == .word, setup.isVisible, wordDocument == nil, setup.requestedInstruction.isEmpty,
+              !wordSession.active, [.document, .paused, .ready].contains(phase) else { return }
+        bindWordDocument()
+    }
+
     private func bindWordDocument() {
-        guard !wordSession.writing else { return }
+        guard wordBinding == nil, !wordSession.writing, !needsModelUnlock, !connectingModel,
+              modelLookup == nil, !terminationPending else { return }
         wordSession.stop()
         let token = UUID()
         wordBinding = token
@@ -96,12 +108,22 @@ final class Controller: NSObject, NSApplicationDelegate {
         setPhase(.read)
         message("正在确认 Word 文稿名称…")
         DispatchQueue.global(qos: .userInitiated).async {
-            let url = try? WordBridge.currentDocumentURL()
+            let result = Result { try WordBridge.currentDocumentURL() }
             DispatchQueue.main.async {
                 guard self.host == .word, self.wordBinding == token else { return }
-                self.wordDocument = url
-                self.setPhase(.paused)
-                self.message(url == nil ? "在 Word 打开 DOCX 后，点击「选择当前文稿」。" : "请核对文稿名称，选择正文段落后生成建议。")
+                self.wordBinding = nil
+                switch result {
+                case .success(let url?):
+                    self.wordDocument = url
+                    self.setPhase(.ready)
+                    self.message("请核对文稿名称，选择正文段落后生成建议。")
+                case .success(nil):
+                    self.setPhase(.document)
+                    self.message("在 Word 打开 DOCX 后，点击「选择当前文稿」。")
+                case .failure(let error):
+                    self.setPhase(.readFailed)
+                    self.message(error.localizedDescription)
+                }
                 self.updateSessionControls()
             }
         }
@@ -240,22 +262,23 @@ final class Controller: NSObject, NSApplicationDelegate {
         terminationObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification,
                                                                                 object: nil, queue: .main) { [weak self] event in
             guard let self, let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
-                  let editor = OfficeHost(bundleIdentifier: app.bundleIdentifier), self.host == editor else { return }
-            self.editorDidQuit(editor)
+                  let editor = OfficeHost(bundleIdentifier: app.bundleIdentifier) else { return }
+            if editor == .word {
+                self.wordBinding = nil
+                self.wordDocument = nil
+            }
+            if self.host == editor { self.editorDidQuit(editor) }
         }
     }
 
     private func editorDidQuit(_ editor: OfficeHost) {
         guard !terminationPending, !stoppingNativeSession else { return }
         if needsModelUnlock {
-            if editor == .word { wordBinding = UUID(); wordDocument = nil }
             followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
             updateSessionControls()
             return
         }
         if editor == .word {
-            wordBinding = UUID()
-            wordDocument = nil
             wordSession.stop()
             if wordSession.writing { return }
             setPhase(.document)
@@ -586,6 +609,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let locked = needsModelUnlock
         toggle.title = locked ? "解锁模型连接" : (active ? "暂停预测" : "开始预测")
         setup.setRunning(active, canRetry: host == .word || nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? UserDefaults.standard.string(forKey: "modelName") ?? "API" : "Codex CLI"), document: host == .word ? wordDocument?.lastPathComponent : nativeDocument?.lastPathComponent, needsUnlock: locked)
+        setup.wordDocumentButton.isEnabled = wordBinding == nil && !connectingModel && !wordSession.writing
         setup.setConnecting(connectingModel)
         setup.setStopping(stoppingNativeSession)
         toggle.isEnabled = !stoppingNativeSession && !connectingModel && modelLookup == nil
@@ -664,6 +688,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         setup.update(status.title.hasPrefix(prefix) ? String(status.title.dropFirst(prefix.count)) : phase.explanation)
         NSApp.activate(ignoringOtherApps: true)
         setup.makeKeyAndOrderFront(nil)
+        prepareVisibleWordDocument()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -836,6 +861,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func connect(_ choice: ModelConnectionRequest) {
+        wordBinding = nil
         if host == .word { wordSession.stop() }
         modelLookup = nil
         let document = nativeDocument

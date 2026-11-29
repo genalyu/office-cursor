@@ -7,6 +7,7 @@ final class WordSession {
     enum Event {
         case phase(SessionPhase, String)
         case preview(String, WordParagraph, WordTextEdit, String, WordPicture?)
+        case documentChanged(String)
         case accepted(String)
         case finishedWrite
     }
@@ -57,7 +58,7 @@ final class WordSession {
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { () throws -> (WordSnapshot, WordPrediction, WordPicture?) in
                 guard let state = try WordBridge.capture(in: document) else { throw Failure.openDocument }
-                guard state.belongs(to: document) else { throw Failure.documentChanged }
+                guard state.belongs(to: document) else { throw WordDocumentChanged() }
                 if let expected, expected != state { throw Failure.changed }
                 DispatchQueue.main.async {
                     if self.token == generation { self.notify(.phase(.predict, "正在为当前段落生成建议…")) }
@@ -109,8 +110,7 @@ final class WordSession {
                         self.notify(.phase(.ready, prediction.summary))
                     }
                 case .failure(let error):
-                    self.active = false
-                    self.notify(.phase(.failed, error.localizedDescription))
+                    self.finish(with: error)
                 }
             }
         }
@@ -147,19 +147,26 @@ final class WordSession {
                     self.dismissed = []
                     self.generate(expected: updated)
                 case .failure(let error):
-                    self.active = false
-                    self.notify(.phase(.failed, error.localizedDescription))
+                    self.finish(with: error)
                 }
             }
         }
     }
 
+    private func finish(with error: Error) {
+        active = false
+        if error is WordDocumentChanged {
+            notify(.documentChanged(error.localizedDescription))
+        } else {
+            notify(.phase(.failed, error.localizedDescription))
+        }
+    }
+
     private enum Failure: LocalizedError {
-        case openDocument, changed, documentChanged
+        case openDocument, changed
         var errorDescription: String? {
             switch self {
             case .openDocument: return "请在 Word 中打开本地 DOCX，并将光标放在正文中。"
-            case .documentChanged: return "Word 当前文稿已切换。请核对文件，再点击「选择当前文稿」。"
             case .changed: return "文稿或选区已变化，请在目标段落重新生成。"
             }
         }
