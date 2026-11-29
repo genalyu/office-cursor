@@ -65,7 +65,7 @@
 
 ### 下载预览版
 
-[下载 v0.1.0-preview.66 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.66/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.66)
+[下载 v0.1.0-preview.67 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.67/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.67)
 
 解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint。两种模式共用应用内的模型连接。在控制窗口右上角打开「更多选项 → 环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
 
