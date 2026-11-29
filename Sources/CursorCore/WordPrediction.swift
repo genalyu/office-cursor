@@ -1,8 +1,18 @@
 import Foundation
 
 public struct WordTextEdit: Codable, Equatable, Sendable {
+    public enum Operation: String, Codable, Sendable { case replaceText, insertBefore, insertAfter }
+    public let operation: Operation
     public let paragraphStart: Int
     public let before, after: String
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        operation = values.contains(.operation) ? try values.decode(Operation.self, forKey: .operation) : .replaceText
+        paragraphStart = try values.decode(Int.self, forKey: .paragraphStart)
+        before = try values.decode(String.self, forKey: .before)
+        after = try values.decode(String.self, forKey: .after)
+    }
 }
 
 public struct WordPrediction: Codable, Equatable, Sendable {
@@ -14,21 +24,31 @@ public struct WordPrediction: Codable, Equatable, Sendable {
               !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               summary.count <= 500, edits.count <= 1 else { throw PredictionError.invalidSuggestion }
         let targets = Dictionary(grouping: baseline.paragraphs, by: \.start)
-        var seen = Set<Int>()
         for edit in edits {
-            guard seen.insert(edit.paragraphStart).inserted,
-                  let candidates = targets[edit.paragraphStart], candidates.count == 1,
+            guard let candidates = targets[edit.paragraphStart], candidates.count == 1,
                   let paragraph = candidates.first, paragraph.text.hasSuffix("\r"),
                   paragraph.text.dropLast() == edit.before,
-                  !edit.after.unicodeScalars.contains(where: { [0, 7, 10, 13].contains($0.value) }),
-                  edit.after.utf16.count <= 12000, edit.before != edit.after else { throw PredictionError.invalidSuggestion }
+                  !edit.after.unicodeScalars.contains(where: {
+                      ($0.value < 32 && $0.value != 9) || $0.value == 0x85 || $0.value == 0x2028 || $0.value == 0x2029
+                  }), edit.after.utf16.count <= 12000 else { throw PredictionError.invalidSuggestion }
+            switch edit.operation {
+            case .replaceText:
+                guard edit.before != edit.after else { throw PredictionError.invalidSuggestion }
+            case .insertBefore, .insertAfter:
+                guard !edit.after.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { throw PredictionError.invalidSuggestion }
+            }
         }
     }
 
-    public static func read(_ data: Data, for baseline: WordSnapshot) throws -> WordPrediction {
+    public static func read(_ data: Data, for baseline: WordSnapshot, requireOperation: Bool = false) throws -> WordPrediction {
+        let legacyKeys: Set<String> = ["paragraphStart", "before", "after"]
+        let currentKeys = legacyKeys.union(["operation"])
         guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
               Set(object.keys) == ["summary", "edits"], let edits = object["edits"] as? [[String: Any]],
-              edits.allSatisfy({ Set($0.keys) == ["paragraphStart", "before", "after"] }),
+              edits.allSatisfy({ edit in
+                  let keys = Set(edit.keys)
+                  return keys == currentKeys || (!requireOperation && keys == legacyKeys)
+              }),
               let prediction = try? JSONDecoder().decode(WordPrediction.self, from: data) else {
             throw PredictionError.invalidResponse
         }
@@ -60,6 +80,6 @@ public struct WordAPIPredictor {
         case .cli(let executable):
             output = try StructuredCLI.complete(executable: executable, request: prompt + "\n" + text, schema: schema, run: run)
         }
-        return try WordPrediction.read(output, for: context.current)
+        return try WordPrediction.read(output, for: context.current, requireOperation: true)
     }
 }

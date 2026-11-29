@@ -16,7 +16,12 @@ let context = WordContext(current: baseline, instruction: "Fix grammar", recentl
 let encoded = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
 precondition(!encoded.contains("PRIVATE_FULL_BODY") && !encoded.contains("never-send") && encoded.contains("Earlier paragraph"))
 let valid = #"{"summary":"Fix grammar","edits":[{"paragraphStart":10,"before":"We helps.","after":"We help."}]}"#
+let reply = valid.replacingOccurrences(of: #""paragraphStart":"#, with: #""operation":"replaceText","paragraphStart":"#)
 let prediction = try WordPrediction.read(Data(valid.utf8), for: baseline)
+do {
+    _ = try WordPrediction.read(Data(valid.utf8), for: baseline, requireOperation: true)
+    fatalError("Accepted a model reply with no edit operation")
+} catch { }
 precondition(prediction.edits.count == 1)
 for invalid in [valid.replacingOccurrences(of: "Start\":10", with: "Start\":11"),
                 valid.replacingOccurrences(of: "We helps.", with: "Already changed"),
@@ -27,6 +32,19 @@ for invalid in [valid.replacingOccurrences(of: "Start\":10", with: "Start\":11")
     do { _ = try WordPrediction.read(Data(invalid.utf8), for: baseline); fatalError("Accepted invalid edit") }
     catch { }
 }
+for op in ["insertBefore", "insertAfter"] {
+    let insertion = valid.replacingOccurrences(of: #""paragraphStart":"#, with: #""operation":""# + op + #"","paragraphStart":"#)
+    let parsed = try WordPrediction.read(Data(insertion.utf8), for: baseline)
+    precondition(parsed.edits[0].operation.rawValue == op)
+    for invalid in [insertion.replacingOccurrences(of: op, with: "unknown"),
+                    insertion.replacingOccurrences(of: "We help.", with: "  "),
+                    insertion.replacingOccurrences(of: "We help.", with: #"Bad\u000bline"#),
+                    insertion.replacingOccurrences(of: "We help.", with: #"Bad\u2029paragraph"#),
+                    insertion.replacingOccurrences(of: "We helps.", with: "Changed anchor")] {
+        do { _ = try WordPrediction.read(Data(invalid.utf8), for: baseline); fatalError("Accepted invalid insertion") } catch { }
+    }
+}
+precondition(prediction.edits[0].operation == .replaceText)
 precondition(OfficeHost(documentURL: URL(fileURLWithPath: "/tmp/a.DOCX")) == .word)
 precondition(OfficeHost(documentURL: URL(fileURLWithPath: "/tmp/a.pptx")) == .powerPoint)
 precondition(OfficeHost(documentURL: URL(string: "https://example.com/a.docx")!) == nil)
@@ -53,12 +71,12 @@ final class Mock: URLProtocol {
         if chat {
             precondition(body["reasoning_effort"] as? String == "low")
             precondition(body["messages"] != nil)
-            payload = ["choices": [["finish_reason": "stop", "message": ["content": valid]]]]
+            payload = ["choices": [["finish_reason": "stop", "message": ["content": reply]]]]
         } else {
             precondition(body["store"] as? Bool == false)
             let format = (body["text"] as! [String: Any])["format"] as! [String: Any]
             precondition(format["name"] as? String == "word_prediction")
-            payload = ["status": "completed", "output": [["content": [["type": "output_text", "text": valid]]]]]
+            payload = ["status": "completed", "output": [["content": [["type": "output_text", "text": reply]]]]]
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: payload))
@@ -88,3 +106,5 @@ print("Word context privacy, host scope, strict edit validation, shared provider
 SWIFT
 swiftc -I "$bin/Modules" "$tmp/main.swift" "$bin"/CursorCore.build/*.swift.o -o "$tmp/check"
 "$tmp/check"
+cat Sources/MacIntegration/Resources/word.js Scripts/test-word-bridge.js > "$tmp/bridge.cjs"
+node "$tmp/bridge.cjs"

@@ -12,7 +12,7 @@ func process(_ code: String) -> Process {
     p.arguments = ["-c", code]
     return p
 }
-for arguments in [[], ["document"]] {
+for arguments in [[], ["document"], ["capture", "/tmp/example.docx"]] {
     let reader = process("import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(30)")
     let started = Date()
     do {

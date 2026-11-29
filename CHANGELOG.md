@@ -1,5 +1,11 @@
 # Changelog
 
+## Office Cursor preview — build 60
+
+- Insert a new Word paragraph before or after a selected body paragraph. The review shows the anchor, the insertion side and the proposed text. Acceptance checks the native baseline and verifies the resulting document body.
+- Fix captures in the last paragraph and in single-paragraph documents. The native reader now checks the bound file before accessing selection or text, including the post-prediction freshness check.
+- New model replies identify their operation explicitly. Previously saved text-replacement proposals remain readable.
+
 ## Office Cursor preview — build 59
 
 - When idle, the controller follows Word or PowerPoint activation. It keeps unsubmitted instructions and active work in their current editor. Word retains the selected document until the user binds a new one.

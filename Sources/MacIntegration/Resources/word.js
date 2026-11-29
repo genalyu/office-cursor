@@ -4,12 +4,21 @@ function paragraphStyle(paragraph) {
     const value = paragraph.style();
     return typeof value === "string" && value !== "null" && value.length ? value : null;
 }
-function capture() {
+function sameDocument(path, expected) {
+    if (path === expected) return true;
+    ObjC.import("Foundation");
+    const canonical = value => ObjC.unwrap($.NSURL.fileURLWithPath(value).URLByResolvingSymlinksInPath.standardizedURL.path);
+    return canonical(path) === canonical(expected);
+}
+function capture(expectedDocument) {
     const word = Application("com.microsoft.Word");
     if (!word.running() || !word.documents.length) return null;
-    const doc = word.activeDocument;
-    const document = String(doc.posixFullName());
+    const active = word.activeDocument;
+    const document = String(active.posixFullName());
     if (!document.startsWith("/") || !document.toLowerCase().endsWith(".docx")) return null;
+    if (expectedDocument && !sameDocument(document, expectedDocument)) throw Error("WORD_DOCUMENT_CHANGED");
+    const doc = word.documents.byName(String(active.name()));
+    if (String(doc.posixFullName()) !== document) throw Error("WORD_DOCUMENT_CHANGED");
     const range = word.selection.textObject;
     if (String(range.storyType()) !== "main text story") throw Error("请将光标放在 Word 正文中。");
     const selectionStart = Number(range.startOfContent());
@@ -23,14 +32,17 @@ function capture() {
         const text = paragraph.textObject;
         const value = textValue(text.content());
         if (value.length > 12000) throw Error("当前段落过长，请先拆分段落再生成建议。");
-        paragraphs.push({start: Number(text.startOfContent()), end: Number(text.endOfContent()),
-            text: value, style: paragraphStyle(paragraph)});
+        const start = Number(text.startOfContent()), end = Number(text.endOfContent());
+        if (body.slice(start, end) !== value) throw Error("WORD_STALE");
+        paragraphs.push({start, end, text: value, style: paragraphStyle(paragraph)});
     }
     const first = paragraphs[0], last = paragraphs[paragraphs.length - 1];
     if (!first || !last) return null;
-    const contextBefore = textValue(word.createRange(doc, {start: Math.max(0, first.start - 2000), end: first.start}).content());
+    const contextBefore = first.start > 0
+        ? textValue(word.createRange(doc, {start: Math.max(0, first.start - 2000), end: first.start}).content()) : "";
     const bodyEnd = Number(doc.textObject.endOfContent());
-    const contextAfter = textValue(word.createRange(doc, {start: last.end, end: Math.min(bodyEnd, last.end + 2000)}).content());
+    const contextAfter = last.end < bodyEnd
+        ? textValue(word.createRange(doc, {start: last.end, end: Math.min(bodyEnd, last.end + 2000)}).content()) : "";
     if (String(word.activeDocument.posixFullName()) !== document) throw Error("WORD_STALE");
     return {document, body, selectionStart, selectionEnd, paragraphs, contextBefore, contextAfter,
         trackRevisions: Boolean(doc.trackRevisions()), protection: String(doc.protectionType())};
@@ -43,22 +55,14 @@ function sameBaseline(a, b) {
     return JSON.stringify(paragraphs(a)) === JSON.stringify(paragraphs(b));
 }
 
-function apply(request) {
-    const baseline = request.baseline;
-    const current = capture();
-    if (!sameBaseline(current, baseline)) throw Error("WORD_STALE");
-    if (current.trackRevisions || current.protection !== "no document protection") throw Error("WORD_UNSUPPORTED");
-    if (!request.proposal || request.proposal.edits.length !== 1) throw Error("WORD_UNSUPPORTED");
-    const edit = request.proposal.edits[0];
-    const matches = current.paragraphs.filter(p => p.start === edit.paragraphStart);
-    if (matches.length !== 1) throw Error("WORD_STALE");
-    const paragraph = matches[0];
-    if (!paragraph.text.endsWith("\r") || paragraph.text.slice(0, -1) !== edit.before ||
-        typeof edit.after !== "string" || edit.after.length > 12000 || /[\r\n\u0000\u0007]/.test(edit.after) ||
-        edit.before === edit.after || current.body.slice(paragraph.start, paragraph.end) !== paragraph.text) throw Error("WORD_UNSUPPORTED");
-    const word = Application("com.microsoft.Word"), doc = word.activeDocument;
-    const original = word.createRange(doc, {start: paragraph.start, end: paragraph.end});
-    if (original.tables.length || original.fields.length || original.inlineShapes.length) throw Error("WORD_UNSUPPORTED");
+function mutationRange(operation, edit, paragraph) {
+    if (operation === "insertBefore") {
+        return {start: paragraph.start, end: paragraph.start, replacement: edit.after + "\r"};
+    }
+    if (operation === "insertAfter") {
+        const position = paragraph.end - 1;
+        return {start: position, end: position, replacement: "\r" + edit.after};
+    }
     // Replace only the changed span, retaining surrounding runs and paragraph mark.
     let prefix = 0, suffix = 0;
     while (prefix < edit.before.length && prefix < edit.after.length && edit.before[prefix] === edit.after[prefix]) prefix++;
@@ -68,14 +72,37 @@ function apply(request) {
     while (suffix < edit.before.length - prefix && suffix < edit.after.length - prefix &&
         edit.before[edit.before.length - 1 - suffix] === edit.after[edit.after.length - 1 - suffix]) suffix++;
     if (splitPair(edit.before, edit.before.length - suffix) || splitPair(edit.after, edit.after.length - suffix)) suffix--;
-    const start = paragraph.start + prefix, end = paragraph.end - 1 - suffix;
-    const replacement = edit.after.slice(prefix, edit.after.length - suffix);
+    return {start: paragraph.start + prefix, end: paragraph.end - 1 - suffix, replacement: edit.after.slice(prefix, edit.after.length - suffix)};
+}
+
+function apply(request) {
+    const baseline = request.baseline;
+    const current = capture(baseline.document);
+    if (!sameBaseline(current, baseline)) throw Error("WORD_STALE");
+    if (current.trackRevisions || current.protection !== "no document protection") throw Error("WORD_UNSUPPORTED");
+    if (!request.proposal || request.proposal.edits.length !== 1) throw Error("WORD_UNSUPPORTED");
+    const edit = request.proposal.edits[0];
+    const operation = edit.operation === undefined ? "replaceText" : edit.operation;
+    if (!["replaceText", "insertBefore", "insertAfter"].includes(operation)) throw Error("WORD_UNSUPPORTED");
+    const matches = current.paragraphs.filter(p => p.start === edit.paragraphStart);
+    if (matches.length !== 1) throw Error("WORD_STALE");
+    const paragraph = matches[0];
+    if (!paragraph.text.endsWith("\r") || paragraph.text.slice(0, -1) !== edit.before ||
+        typeof edit.after !== "string" || edit.after.length > 12000 || /[\u0000-\u0008\u000a-\u001f\u0085\u2028\u2029]/.test(edit.after) ||
+        (operation === "replaceText" ? edit.before === edit.after : !edit.after.trim()) || current.body.slice(paragraph.start, paragraph.end) !== paragraph.text) throw Error("WORD_UNSUPPORTED");
+    const word = Application("com.microsoft.Word");
+    const doc = word.documents.byName(String(word.activeDocument.name()));
+    if (String(doc.posixFullName()) !== baseline.document) throw Error("WORD_STALE");
+    const original = word.createRange(doc, {start: paragraph.start, end: paragraph.end});
+    if (original.tables.length || original.fields.length || original.inlineShapes.length) throw Error("WORD_UNSUPPORTED");
+    const {start, end, replacement} = mutationRange(operation, edit, paragraph);
     const target = word.createRange(doc, {start, end});
-    if (textValue(target.content()) !== edit.before.slice(prefix, edit.before.length - suffix) ||
-        !sameBaseline(capture(), baseline)) throw Error("WORD_STALE");
+    if (textValue(target.content()) !== current.body.slice(start, end) ||
+        !sameBaseline(capture(baseline.document), baseline)) throw Error("WORD_STALE");
     const expected = current.body.slice(0, start) + replacement + current.body.slice(end);
     target.content = replacement;
-    const result = capture();
+    let result;
+    try { result = capture(baseline.document); } catch (_) { throw Error("WORD_WRITE_UNCONFIRMED"); }
     if (!result || result.document !== baseline.document || result.body !== expected) throw Error("WORD_WRITE_UNCONFIRMED");
     return result;
 }
@@ -87,6 +114,7 @@ function run(argv) {
         return JSON.stringify(path.startsWith("/") && path.toLowerCase().endsWith(".docx") ? path : null);
     }
     if (!argv.length) return JSON.stringify(capture());
+    if (argv.length === 2 && argv[0] === "capture") return JSON.stringify(capture(argv[1]));
     if (argv.length !== 2 || argv[0] !== "apply") throw Error("Unsupported Word adapter operation");
     ObjC.import("Foundation");
     const source = $.NSString.stringWithContentsOfFileEncodingError(argv[1], $.NSUTF8StringEncoding, null);

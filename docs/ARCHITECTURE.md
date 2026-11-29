@@ -2,7 +2,7 @@
 
 Office Cursor has one AppKit controller for Word and PowerPoint. Both editors share saved model settings, phase feedback and explicit acceptance. Each editor owns its document identity, preview and native writeback.
 
-Word uses `WordSession` to bind a local DOCX, collect bounded paragraph context, request a structured edit and display the original and proposed text. `WordBridge` checks the live Word baseline again before replacing the changed span. The native API and CLI transports are shared with the Swift PowerPoint predictor. Word runs independently of the PowerPoint Python worker.
+Word uses `WordSession` to bind a local DOCX, collect bounded paragraph context, request a structured edit and display the original and proposed text. `WordBridge` checks the live Word baseline again before replacing a changed span or inserting a paragraph on the reviewed side of its anchor. The native API and CLI transports are shared with the Swift PowerPoint predictor. Word runs independently of the PowerPoint Python worker.
 
 PowerPoint stages a slide proposal in a temporary presentation and renders it for review. The diagram follows the PowerPoint path.
 

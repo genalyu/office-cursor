@@ -1,4 +1,5 @@
 import AppKit
+import CursorCore
 
 private final class SetupContentView: NSView {
     override var isFlipped: Bool { true }
@@ -171,10 +172,14 @@ final class SetupWindow: NSWindow {
         clearPreview()
     }
 
-    func showWordPreview(before: String, after: String, summary: String) {
+    func showWordPreview(_ edit: WordTextEdit, summary: String) {
         previewImage.isHidden = true
         wordScroll.isHidden = false
-        wordPreview.string = "原文\n" + before + "\n\n建议\n" + after
+        switch edit.operation {
+        case .replaceText: wordPreview.string = "原文\n" + edit.before + "\n\n建议\n" + edit.after
+        case .insertBefore: wordPreview.string = "在此之前新增\n" + edit.after + "\n\n定位段落\n" + edit.before
+        case .insertAfter: wordPreview.string = "定位段落\n" + edit.before + "\n\n在此之后新增\n" + edit.after
+        }
         wordPreview.scrollRangeToVisible(NSRange(location: 0, length: 0))
         previewSummary.stringValue = summary
         sourceButton.isHidden = true

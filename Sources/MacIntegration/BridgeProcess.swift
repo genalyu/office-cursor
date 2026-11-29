@@ -5,7 +5,7 @@ enum BridgeProcess {
     static let timeoutMessage = "读取 PowerPoint 超时。请确认文稿可以正常操作，并查看 macOS 或 PowerPoint 是否有待处理的弹窗，然后重试。"
 
     static func isReadOnly(_ arguments: [String]) -> Bool {
-        arguments.isEmpty || arguments == ["document"]
+        arguments.isEmpty || arguments == ["document"] || (arguments.count == 2 && arguments[0] == "capture")
     }
 
     private final class Deadline {

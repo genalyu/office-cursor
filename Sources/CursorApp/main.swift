@@ -26,7 +26,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         case .preview(let document, let edit, let summary):
             self.setPhase(.preview)
             self.message(document + " · 请核对修改")
-            self.setup.showWordPreview(before: edit.before, after: edit.after, summary: summary)
+            self.setup.showWordPreview(edit, summary: summary)
         case .accepted(let instruction):
             UserDefaults.standard.set(true, forKey: "hasUsedWord")
             self.setup.clearInstruction(ifMatching: instruction)

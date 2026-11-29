@@ -56,15 +56,14 @@ final class WordSession {
         notify(.phase(.read, "正在读取 Word 当前段落…"))
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { () throws -> (WordSnapshot, WordPrediction) in
-                guard try WordBridge.currentDocumentURL() == document else { throw Failure.documentChanged }
-                guard let state = try WordBridge.capture() else { throw Failure.openDocument }
+                guard let state = try WordBridge.capture(in: document) else { throw Failure.openDocument }
                 guard state.belongs(to: document) else { throw Failure.documentChanged }
                 if let expected, expected != state { throw Failure.changed }
                 DispatchQueue.main.async {
                     if self.token == generation { self.notify(.phase(.predict, "正在为当前段落生成建议…")) }
                 }
                 let prediction = try model.predict(WordContext(current: state, instruction: instruction, recentlyDismissed: dismissed), document: document, run: run)
-                guard try WordBridge.capture() == state else { throw Failure.changed }
+                guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
                 return (state, prediction)
             }
             DispatchQueue.main.async {
