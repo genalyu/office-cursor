@@ -9,6 +9,8 @@ from unittest.mock import patch
 from zipfile import ZipFile
 from PIL import Image
 import web_assets
+import word_image
+from xml.etree import ElementTree
 
 spec = importlib.util.spec_from_file_location("staging", Path(__file__).with_name("stage-drawing.py"))
 staging = importlib.util.module_from_spec(spec)
@@ -22,6 +24,34 @@ def page(license_name="Public domain", image="https://upload.wikimedia.org/image
 
 
 class WebAssetTests(unittest.TestCase):
+    def test_commons_thumbnail_host_and_source(self):
+        thumb = "https://thumb.wikimedia.org/wikipedia/commons/thumb/example.png"
+        entry = page(image=thumb)
+        result = web_assets.candidates({"query": {"pages": [entry]}})
+        self.assertEqual(result[0]["imageURL"], thumb)
+        self.assertFalse(web_assets.allowed_url("https://thumb.wikimedia.org.example.org/x"))
+        entry["imageinfo"][0]["descriptionurl"] = thumb
+        self.assertEqual(web_assets.candidates({"query": {"pages": [entry]}}), [])
+
+    def test_word_fragment_embeds_exact_preview_and_source(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            png = folder / "web-0.png"
+            Image.new("RGB", (1200, 600)).save(png)
+            asset = {"title": 'Panels & "sun"', "license": "CC0", "path": png,
+                     "sourceURL": "https://commons.wikimedia.org/wiki/File:Panels"}
+            with patch.object(word_image, "search_images", return_value=[asset]) as search:
+                self.assertEqual(word_image.main("solar panels", tmp), 0)
+                search.assert_called_once_with("solar panels", folder, limit=1, prefer_titles=True)
+            meta = json.loads((folder / "metadata.json").read_text())
+            with ZipFile(next(folder.glob("*.docx"))) as z:
+                self.assertEqual(z.read("word/media/photo.png"), png.read_bytes())
+                doc = ElementTree.fromstring(z.read("word/document.xml"))
+                self.assertEqual(len(doc.findall(".//{*}p")), 3)
+                self.assertEqual(doc.find(".//{*}docPr").get("descr"), meta["description"])
+                self.assertIn(asset["sourceURL"], meta["description"])
+                self.assertEqual(doc.find(".//{*}extent").attrib, {"cx": str(480 * 9525), "cy": str(240 * 9525)})
+
     def test_untrusted_addresses_and_license_filter(self):
         for url in ("http://upload.wikimedia.org/a", "https://127.0.0.1/a", "https://upload.wikimedia.org.evil/a",
                     "https://user@upload.wikimedia.org/a", "https://upload.wikimedia.org:443/a"):

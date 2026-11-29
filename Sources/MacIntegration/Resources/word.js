@@ -25,7 +25,7 @@ function capture(expectedDocument) {
     const document = String(active.posixFullName());
     if (!document.startsWith("/") || !document.toLowerCase().endsWith(".docx")) return null;
     if (expectedDocument && !sameDocument(document, expectedDocument)) throw Error("WORD_DOCUMENT_CHANGED");
-    const doc = word.documents.byName(String(active.name()));
+    const doc = word.documents.byName(document);
     if (String(doc.posixFullName()) !== document) throw Error("WORD_DOCUMENT_CHANGED");
     const range = word.selection.textObject;
     if (String(range.storyType()) !== "main text story") throw Error("请将光标放在 Word 正文中。");
@@ -84,6 +84,67 @@ function mutationRange(operation, edit, paragraph) {
     return {start: paragraph.start + prefix, end: paragraph.end - 1 - suffix, replacement: edit.after.slice(prefix, edit.after.length - suffix)};
 }
 
+// Word's standard open event grants access to this one generated file. Import its
+// formatted range in one write so a failed import cannot leave an empty paragraph.
+function inlineShapeInRange(doc, start, end) {
+    // Word for Mac can return an empty range.inlineShapes collection even for
+    // the range of a picture. The document collection exposes its actual anchor.
+    for (let i = 0, count = doc.inlineShapes.length; i < count; i++) {
+        const shape = doc.inlineShapes[i], range = shape.textObject;
+        const position = Number(range.startOfContent());
+        if (position >= start && position < end && String(range.storyType()) === "main text story") return shape;
+    }
+    return null;
+}
+function insertImage(word, doc, baseline, paragraph, image) {
+    const path = image.path, name = path.split("/").pop();
+    if (!/^office-image-[0-9A-F-]{36}\.docx$/i.test(name) || !path.startsWith("/") ||
+        typeof image.description !== "string" || !image.description.length) throw Error("WORD_UNSUPPORTED");
+    if (!sameBaseline(capture(baseline.document), baseline)) throw Error("WORD_STALE");
+    const count = doc.inlineShapes.length;
+    word.open(Path(path), {readOnly: true, addToRecentFiles: false});
+    const fragment = word.documents.byName(path);
+    try {
+        if (!sameDocument(String(fragment.posixFullName()), path) || fragment.inlineShapes.length !== 1 ||
+            String(fragment.inlineShapes[0].alternativeText()) !== image.description) throw Error("WORD_UNSUPPORTED");
+        if (!sameDocument(String(word.activeDocument.posixFullName()), path)) throw Error("WORD_STALE");
+        word.activateObject(doc);
+        if (!sameBaseline(capture(baseline.document), baseline)) throw Error("WORD_STALE");
+        const last = paragraph.end === baseline.body.length;
+        const pos = last ? paragraph.end - 1 : paragraph.end;
+        if (last) {
+            // Word keeps its final paragraph mark. Clone that mark into the
+            // private fragment so splitting a final heading retains its style.
+            const originalMark = word.createRange(doc, {start: pos, end: paragraph.end});
+            word.createRange(fragment, {start: 0, end: 1}).formattedText = originalMark;
+        }
+        const source = word.createRange(fragment, last ? {start: 0, end: 2} : {start: 1, end: 3});
+        const added = textValue(source.content());
+        const mark = textValue(fragment.inlineShapes[0].textObject.content());
+        if (mark.length !== 1 || added !== (last ? "\r" + mark : mark + "\r")) throw Error("WORD_UNSUPPORTED");
+        const target = word.createRange(doc, {start: pos, end: pos});
+        if (!sameBaseline(capture(baseline.document), baseline)) throw Error("WORD_STALE");
+        target.formattedText = source;
+        const inserted = inlineShapeInRange(doc, pos + (last ? 1 : 0), pos + (last ? 2 : 1));
+        if (doc.inlineShapes.length !== count + 1 || !inserted ||
+            String(inserted.alternativeText()) !== image.description ||
+            textValue(doc.textObject.content()) !== baseline.body.slice(0, pos) + added + baseline.body.slice(pos)) {
+            throw Error("WORD_WRITE_UNCONFIRMED");
+        }
+        // Capture the verified result while the target is still active. Closing
+        // a background Word window can select an unrelated document on macOS.
+        try { const updated = capture(baseline.document); if (updated) return updated; } catch (_) {}
+        throw Error("WORD_WRITE_UNCONFIRMED");
+    } finally {
+        if (fragment.exists() && sameDocument(String(fragment.posixFullName()), path)) {
+            if (sameDocument(String(word.activeDocument.posixFullName()), baseline.document)) {
+                word.activateObject(fragment);
+            }
+            fragment.close({saving: "no"});
+        }
+    }
+}
+
 function apply(request) {
     const baseline = request.baseline;
     const current = capture(baseline.document);
@@ -92,16 +153,20 @@ function apply(request) {
     if (!request.proposal || request.proposal.edits.length !== 1) throw Error("WORD_UNSUPPORTED");
     const edit = request.proposal.edits[0];
     const operation = edit.operation === undefined ? "replaceText" : edit.operation;
-    if (!["replaceText", "insertBefore", "insertAfter", "setAlignment"].includes(operation)) throw Error("WORD_UNSUPPORTED");
+    if (!["replaceText", "insertBefore", "insertAfter", "setAlignment", "insertImageAfter"].includes(operation)) throw Error("WORD_UNSUPPORTED");
     const matches = current.paragraphs.filter(p => p.start === edit.paragraphStart);
     if (matches.length !== 1) throw Error("WORD_STALE");
     const paragraph = matches[0];
     if (!paragraph.text.endsWith("\r") || current.body.slice(paragraph.start, paragraph.end) !== paragraph.text) throw Error("WORD_STALE");
     const word = Application("com.microsoft.Word");
-    const doc = word.documents.byName(String(word.activeDocument.name()));
+    const doc = word.documents.byName(baseline.document);
     if (String(doc.posixFullName()) !== baseline.document) throw Error("WORD_STALE");
     const original = word.createRange(doc, {start: paragraph.start, end: paragraph.end});
-    if (original.tables.length || original.fields.length || original.inlineShapes.length) throw Error("WORD_UNSUPPORTED");
+    if (original.tables.length || original.fields.length || original.inlineShapes.length || inlineShapeInRange(doc, paragraph.start, paragraph.end)) throw Error("WORD_UNSUPPORTED");
+    if (operation === "insertImageAfter") {
+        if (!request.image || paragraph.text.slice(0, -1) !== edit.before) throw Error("WORD_UNSUPPORTED");
+        return insertImage(word, doc, baseline, paragraph, request.image);
+    }
     if (operation === "setAlignment") {
         if (paragraph.alignment !== edit.before || !Object.prototype.hasOwnProperty.call(wordAlignments, edit.before) ||
             !Object.prototype.hasOwnProperty.call(wordAlignments, edit.after) || edit.before === edit.after) throw Error("WORD_UNSUPPORTED");

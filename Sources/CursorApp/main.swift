@@ -23,10 +23,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         case .phase(let phase, let detail):
             self.setPhase(phase)
             self.message(detail)
-        case .preview(let document, let paragraph, let edit, let summary):
+        case .preview(let document, let paragraph, let edit, let summary, let picture):
             self.setPhase(.preview)
             self.message(document + " · 请核对修改")
-            self.setup.showWordPreview(edit, paragraph: paragraph, summary: summary)
+            self.setup.showWordPreview(edit, paragraph: paragraph, summary: summary, picture: picture)
         case .accepted(let instruction):
             UserDefaults.standard.set(true, forKey: "hasUsedWord")
             self.setup.clearInstruction(ifMatching: instruction)

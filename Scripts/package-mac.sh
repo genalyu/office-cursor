@@ -28,7 +28,7 @@ test -x "$copy/Contents/MacOS/OfficeCursor"
 for module in CursorCore MacIntegration; do
     test -d "$copy/Contents/Resources/OfficeCursor_${module}.bundle"
 done
-for resource in stage-drawing.py web_assets.py shape_inserts.py; do
+for resource in stage-drawing.py web_assets.py word_image.py shape_inserts.py; do
     cmp "Scripts/$resource" "$copy/Contents/Resources/$resource"
 done
 mv "$temp/$name" "dist/$name"

@@ -43,7 +43,7 @@ public final class PredictionRun: @unchecked Sendable {
         }
     }
 
-    func execute(_ child: Process, timeout: TimeInterval = 60) throws {
+    public func execute(_ child: Process, timeout: TimeInterval = 60, timeoutError: Error? = nil) throws {
         lock.lock()
         guard !cancelled else { lock.unlock(); throw CancellationError() }
         do { try child.run() }
@@ -68,6 +68,6 @@ public final class PredictionRun: @unchecked Sendable {
         let discarded = cancelled
         lock.unlock()
         if discarded { throw CancellationError() }
-        if expired { throw InferenceTimeout() }
+        if expired { throw timeoutError ?? InferenceTimeout() }
     }
 }

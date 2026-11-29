@@ -17,6 +17,15 @@ let encoded = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
 precondition(!encoded.contains("PRIVATE_FULL_BODY") && !encoded.contains("never-send") && encoded.contains("Earlier paragraph"))
 let valid = #"{"summary":"Fix grammar","edits":[{"paragraphStart":10,"before":"We helps.","after":"We help."}]}"#
 let reply = valid.replacingOccurrences(of: #""paragraphStart":"#, with: #""operation":"replaceText","paragraphStart":"#)
+let imageReply = reply.replacingOccurrences(of: "replaceText", with: "insertImageAfter").replacingOccurrences(of: "We help.", with: "Topaz Solar Farm")
+let image = try WordPrediction.read(Data(imageReply.utf8), for: baseline, requireOperation: true)
+precondition(image.edits.first?.operation == .insertImageAfter)
+for query in ["", " ", String(repeating: "x", count: 161)] {
+    do {
+        _ = try WordPrediction.read(Data(imageReply.replacingOccurrences(of: "Topaz Solar Farm", with: query).utf8), for: baseline)
+        fatalError("Accepted an empty or oversized image query")
+    } catch {}
+}
 let prediction = try WordPrediction.read(Data(valid.utf8), for: baseline)
 do {
     _ = try WordPrediction.read(Data(valid.utf8), for: baseline, requireOperation: true)

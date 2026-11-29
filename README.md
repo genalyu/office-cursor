@@ -16,12 +16,12 @@
 
 **Office Cursor 是用于 Microsoft Word 和 PowerPoint 的开源 macOS 编辑助手。** 在同一个窗口选择应用、提出要求、核对预览并采纳。
 
-- **Word**：选择正文段落，可以改写文字、在前后插入新段落，或调整段落对齐方式。预览会显示文字对照、插入位置或对齐变化，点击采纳后继续协作。
+- **Word**：选择正文段落，可以改写文字、在前后插入新段落、调整段落对齐方式，或让模型为这一段搜索配图。预览会显示文字对照、插入位置、对齐变化或带来源的图片，点击采纳后继续协作。
 - **PowerPoint**：在左下角查看当前页的修改建议，按 Tab 或点击采纳。需要配图时可自动搜索公开素材。
 
 [观看 Word 段落改写演示](https://genalyu.github.io/office-cursor/#word) · [观看 PowerPoint 连续采纳](https://genalyu.github.io/office-cursor/#demo)
 
-> 当前为 macOS 预览版。需要相应的桌面版 Office 应用和模型连接。PowerPoint 完整预览还需 Python/Pillow 和 LibreOffice。应用尚未 Apple 公证；完整兼容性验证仍在进行。顶部图是工作流程示意，实际功能以本文与验证记录为准。
+> 当前为 macOS 预览版。需要相应的桌面版 Office 应用和模型连接。Word 联网配图需要 Python/Pillow，PowerPoint 完整预览还需要 LibreOffice。应用尚未 Apple 公证；完整兼容性验证仍在进行。顶部图是工作流程示意，实际功能以本文与验证记录为准。
 
 ## 看看协作过程
 
@@ -40,6 +40,10 @@
 <table><tr><td width="33%"><a href="docs/media/source/native-review.png"><img src="docs/media/source/native-review.png" alt="真实控制窗口：自动搜图后的预览、采纳与素材来源" /></a></td><td width="67%"><a href="docs/media/source/native-accepted.png"><img src="docs/media/source/native-accepted.png" alt="真实 PowerPoint：太阳能电站照片已插入，原有流程图保持可编辑" /></a></td></tr></table>
 
 [24 秒原生界面导览](https://genalyu.github.io/office-cursor/#native)使用这次实测的窗口截图剪辑，**不是连续录屏，也不用于测速**。演示页可直接播放、切换视频或下载 MP4。[截图、版本与素材说明](docs/media/README.md)。
+
+[11 秒 Word 配图演示](https://genalyu.github.io/office-cursor/#word-image)。在 Word 中也可以直接要求配图。左图是采纳前的预览和来源，右图是照片嵌入原文后的 Word 窗口。
+
+<table><tr><td width="33%"><a href="docs/media/source/word-image-preview.jpg"><img src="docs/media/source/word-image-preview.jpg" alt="Word 图片预览与来源" /></a></td><td width="67%"><a href="docs/media/source/word-image-accepted.jpg"><img src="docs/media/source/word-image-accepted.jpg" alt="光伏电站照片已插入标题与正文之间" /></a></td></tr></table>
 
 ## 可以一起做什么
 

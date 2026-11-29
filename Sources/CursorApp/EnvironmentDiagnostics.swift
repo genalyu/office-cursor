@@ -125,7 +125,7 @@ enum EnvironmentDiagnostics {
                         "OfficeCursor_MacIntegration.bundle/snapshot.js", "OfficeCursor_MacIntegration.bundle/render.applescript",
                         "OfficeCursor_CursorCore.bundle/predict.txt", "OfficeCursor_CursorCore.bundle/prediction.json"]
         case .word:
-            required = ["OfficeCursor_MacIntegration.bundle/word.js",
+            required = ["word_image.py", "web_assets.py", "OfficeCursor_MacIntegration.bundle/word.js",
                         "OfficeCursor_CursorCore.bundle/word-predict.txt", "OfficeCursor_CursorCore.bundle/word-schema.json"]
         }
         let complete = resources.map { root in required.allSatisfy { exists(root.appendingPathComponent($0).path) } } ?? false

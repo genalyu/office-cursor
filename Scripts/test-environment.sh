@@ -29,7 +29,7 @@ let timed = EnvironmentDiagnostics.check(environment: env, host: .powerPoint, ap
 precondition(timed.items[1].detail.contains("超时"))
 let word = EnvironmentDiagnostics.check(environment: [:], host: .word, application: URL(fileURLWithPath: "/Applications/Word.app"),
     resources: URL(fileURLWithPath: "/resources"), model: .cli,
-    isExecutable: { _ in fatalError("Probed a PowerPoint dependency in Word mode") }, exists: { $0.contains("word") },
+    isExecutable: { _ in fatalError("Probed a PowerPoint dependency in Word mode") }, exists: { $0.contains("word") || $0.hasSuffix("/web_assets.py") },
     probe: { _, _, _ in fatalError("Started Python for Word") })
 precondition(word.items.map(\.title) == ["Word", "应用组件", "模型连接"] && word.missingCount == 0)
 let brokenWord = EnvironmentDiagnostics.check(environment: [:], host: .word, application: nil, resources: URL(fileURLWithPath: "/resources"),

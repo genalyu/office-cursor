@@ -1,6 +1,11 @@
 import Foundation
 import CursorCore
 
+public struct WordImageFragment: Encodable {
+    public let path, description: String
+    public init(file: URL, description: String) { self.path = file.path; self.description = description }
+}
+
 public enum WordBridge {
     public static func currentDocumentURL() throws -> URL? {
         guard let path: String = try run(["document"]) else { return nil }
@@ -11,12 +16,15 @@ public enum WordBridge {
         try run(document.map { ["capture", $0.path] } ?? [])
     }
 
-    public static func apply(_ prediction: WordPrediction, to baseline: WordSnapshot) throws -> WordSnapshot {
+    public static func apply(_ prediction: WordPrediction, to baseline: WordSnapshot, image: WordImageFragment? = nil) throws -> WordSnapshot {
         try prediction.validate(for: baseline)
-        struct Request: Encodable { let baseline: WordSnapshot; let proposal: WordPrediction }
+        guard (prediction.edits.first?.operation == .insertImageAfter) == (image != nil) else {
+            throw BridgeFailure("请先生成并核对图片预览。")
+        }
+        struct Request: Encodable { let baseline: WordSnapshot; let proposal: WordPrediction; let image: WordImageFragment? }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("office-word-" + UUID().uuidString + ".json")
         defer { try? FileManager.default.removeItem(at: file) }
-        let data = try JSONEncoder().encode(Request(baseline: baseline, proposal: prediction))
+        let data = try JSONEncoder().encode(Request(baseline: baseline, proposal: prediction, image: image))
         guard FileManager.default.createFile(atPath: file.path, contents: data, attributes: [.posixPermissions: 0o600]) else {
             throw BridgeFailure("无法准备 Word 修改，请重试。")
         }

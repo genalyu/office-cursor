@@ -37,3 +37,9 @@ python3 Scripts/build-demo-media.py
 The default font is macOS Arial. On other platforms set `PPT_CURSOR_VIDEO_FONT` to an installed TrueType font. There is no paid-media or model dependency in the media build. Rendered frames remain available so the public media can be reproduced without accessing a private presentation or provider account.
 
 The 9-second Word walkthrough uses the public Word demo fixture and two native window captures in `source/word-review.png` and `source/word-result.png`. The first frame shows the real CLI proposal and the second frame shows the accepted sentence in Word. The clip uses edited screenshots.
+
+## Word image search
+
+The build 62 preview and acceptance JPEGs show the packaged Office Cursor window and Microsoft Word with a public test DOCX. The only processing was resizing and JPEG encoding. The image embedded in the document is [Topaz Solar Farm, California Valley](https://commons.wikimedia.org/wiki/File:Topaz_Solar_Farm,_California_Valley.jpg), marked public domain by Wikimedia Commons.
+
+The 11-second `word-image.mp4` shows these two captures with English captions. Playback is edited for legibility.

@@ -26,14 +26,14 @@ The owner additionally requires a minimal interface with no redundant controls, 
 | --- | --- |
 | Installation | One Office Cursor download for Word and PowerPoint, with the original bundle and Keychain identity for upgrades. |
 | Shared controls | One window for editor selection, model configuration, environment checks, preview, acceptance, dismissal and pause. |
-| Word | Rewrite a body paragraph, insert a paragraph before or after it, and change paragraph alignment. Five consecutive real-model acceptances and a 501-paragraph document have been exercised on public fixtures. [Word integration evidence](OFFICE-CURSOR-QA.md) |
+| Word | Rewrite a body paragraph, insert a paragraph before or after it, change paragraph alignment, and find a public image to embed after the paragraph. Five consecutive real-model acceptances and a 501-paragraph document have been exercised on public fixtures. [Word integration evidence](OFFICE-CURSOR-QA.md) |
 | PowerPoint | Preview edits in the lower-left corner, accept successive suggestions and search public images without supplying a reference. [PowerPoint integration evidence](QA-2026-11-28.md) |
 | Background operation | The idle controller uses editor activation notifications. Warm host-switch timings and a short idle sample are recorded with their measurement conditions. [Activation and idle measurements](OFFICE-CURSOR-QA.md#editor-activation-and-idle-behavior-build-59) |
 | Project page | Chinese and English setup instructions, an introduction, editor demos and native interface captures. [Demo gallery](https://genalyu.github.io/office-cursor/) |
 
 ## Open work
 
-- Extend image search and insertion to Word with a visible source and a preview of the insertion position.
+- Expand Word image selection and placement options and measure search latency across more subjects.
 - Broaden testing across Office versions, cold startup and longer background sessions. Record editor activation latency separately from request-to-preview latency.
 - Expand Word formatting beyond paragraph alignment and validate additional document structures before enabling those edits.
 - Establish a Developer ID signing and notarization path for public distributions.

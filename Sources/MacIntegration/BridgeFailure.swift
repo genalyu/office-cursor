@@ -2,7 +2,7 @@ import Foundation
 
 public struct BridgeFailure: LocalizedError {
     public let errorDescription: String?
-    init(_ message: String) { errorDescription = message }
+    public init(_ message: String) { errorDescription = message }
 
     static func message(forScriptError detail: String, applying: Bool) -> String {
         if detail.contains("(-1743)") {

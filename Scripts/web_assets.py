@@ -13,7 +13,8 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 USER_AGENT = "OfficeCursor/0.1 (https://github.com/genalyu/office-cursor)"
-HOSTS = {"commons.wikimedia.org", "upload.wikimedia.org"}
+IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
+HOSTS = IMAGE_HOSTS | {"commons.wikimedia.org"}
 
 
 def allowed_url(url):
@@ -68,7 +69,7 @@ def candidates(payload):
         page_url = info.get("descriptionurl")
         if not allowed_url(image_url) or not allowed_url(page_url):
             continue
-        if urlsplit(image_url).hostname != "upload.wikimedia.org":
+        if urlsplit(image_url).hostname not in IMAGE_HOSTS or urlsplit(page_url).hostname != "commons.wikimedia.org":
             continue
         if not str(info.get("mime", "")).startswith("image/"):
             continue
@@ -78,7 +79,7 @@ def candidates(payload):
     return result
 
 
-def search_images(query, directory, check_current=None):
+def search_images(query, directory, check_current=None, *, limit=3, prefer_titles=False):
     """Return at most three normalized local images and their trusted provenance."""
     from PIL import Image, ImageOps, UnidentifiedImageError
     if not isinstance(query, str) or not 1 <= len(query.strip()) <= 160:
@@ -90,15 +91,36 @@ def search_images(query, directory, check_current=None):
     params = {"action": "query", "format": "json", "formatversion": 2,
               "generator": "search", "gsrsearch": query.strip(), "gsrnamespace": 6,
               "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|mime|extmetadata", "iiurlwidth": 1200}
-    payload = json.loads(fetch("https://commons.wikimedia.org/w/api.php?" + urlencode(params), 2_000_000))
-    if not isinstance(payload, dict):
-        raise ValueError("素材搜索返回格式无效")
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     assets = []
     deadline = time.monotonic() + 35
-    for item in candidates(payload):
-        if len(assets) == 3 or time.monotonic() >= deadline:
+
+    def ranked_candidates():
+        # Title matching helps distinguish a photo of a subject from a photo
+        # merely taken by that subject (e.g. a telescope). Fall back to full text.
+        phrase = " ".join(re.findall(r"\w+", query))
+        searches = [f'intitle:"{phrase}" filetype:bitmap', query.strip()] if prefer_titles and phrase else [query.strip()]
+        seen = set()
+        for terms in searches:
+            if check_current:
+                check_current()
+            if len(assets) >= limit or time.monotonic() >= deadline:
+                return
+            params["gsrsearch"] = terms
+            payload = json.loads(fetch("https://commons.wikimedia.org/w/api.php?" + urlencode(params), 2_000_000))
+            if not isinstance(payload, dict) or "error" in payload:
+                raise ValueError("素材搜索返回格式无效")
+            items = candidates(payload)
+            if terms != query.strip():
+                items.sort(key=lambda item: not Path(item["title"]).stem.casefold().startswith(phrase.casefold()))
+            for item in items:
+                if item["sourceURL"] not in seen:
+                    seen.add(item["sourceURL"])
+                    yield item
+
+    for item in ranked_candidates():
+        if len(assets) >= limit or time.monotonic() >= deadline:
             break
         if check_current:
             check_current()

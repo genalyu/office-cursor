@@ -6,7 +6,7 @@ import MacIntegration
 final class WordSession {
     enum Event {
         case phase(SessionPhase, String)
-        case preview(String, WordParagraph, WordTextEdit, String)
+        case preview(String, WordParagraph, WordTextEdit, String, WordPicture?)
         case accepted(String)
         case finishedWrite
     }
@@ -14,7 +14,7 @@ final class WordSession {
     private let notify: (Event) -> Void
     private var token = UUID()
     private var run: PredictionRun?
-    private var pending: (WordSnapshot, WordPrediction)?
+    private var pending: (WordSnapshot, WordPrediction, WordPicture?)?
     private var model: WordAPIPredictor?
     private var document: URL?
     private var instruction = ""
@@ -55,25 +55,55 @@ final class WordSession {
         let instruction = instruction, dismissed = dismissed
         notify(.phase(.read, "正在读取 Word 当前段落…"))
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = Result { () throws -> (WordSnapshot, WordPrediction) in
+            let result = Result { () throws -> (WordSnapshot, WordPrediction, WordPicture?) in
                 guard let state = try WordBridge.capture(in: document) else { throw Failure.openDocument }
                 guard state.belongs(to: document) else { throw Failure.documentChanged }
                 if let expected, expected != state { throw Failure.changed }
                 DispatchQueue.main.async {
                     if self.token == generation { self.notify(.phase(.predict, "正在为当前段落生成建议…")) }
                 }
-                let prediction = try model.predict(WordContext(current: state, instruction: instruction, recentlyDismissed: dismissed), document: document, run: run)
+                func predict(previousQuery: String? = nil) throws -> WordPrediction {
+                    let context = WordContext(current: state, instruction: instruction, recentlyDismissed: dismissed,
+                                              unsuccessfulImageQuery: previousQuery)
+                    return try model.predict(context, document: document, run: run)
+                }
+                func search(_ query: String) throws -> WordPicture {
+                    guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
+                    DispatchQueue.main.async {
+                        if self.token == generation { self.notify(.phase(.search, "正在搜索公共图片 · " + query)) }
+                    }
+                    return try WordPicture.search(query: query, run: run)
+                }
+                var prediction = try predict()
+                var picture: WordPicture?
+                if let edit = prediction.edits.first, edit.operation == .insertImageAfter {
+                    do { picture = try search(edit.after) }
+                    catch WordPicture.SearchFailure.noResults {
+                        guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
+                        DispatchQueue.main.async {
+                            if self.token == generation { self.notify(.phase(.predict, "未找到合适图片，正在调整搜索词…")) }
+                        }
+                        let refined = try predict(previousQuery: edit.after)
+                        guard let retry = refined.edits.first, retry.operation == .insertImageAfter,
+                              retry.paragraphStart == edit.paragraphStart,
+                              retry.after.localizedCaseInsensitiveCompare(edit.after) != .orderedSame else {
+                            throw WordPicture.SearchFailure.noResults
+                        }
+                        prediction = refined
+                        picture = try search(retry.after)
+                    }
+                }
                 guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
-                return (state, prediction)
+                return (state, prediction, picture)
             }
             DispatchQueue.main.async {
                 guard self.token == generation else { return }
                 self.run = nil
                 switch result {
-                case .success(let (state, prediction)):
+                case .success(let (state, prediction, picture)):
                     if let edit = prediction.edits.first, let paragraph = state.paragraphs.first(where: { $0.start == edit.paragraphStart }) {
-                        self.pending = (state, prediction)
-                        self.notify(.preview(URL(fileURLWithPath: state.document).lastPathComponent, paragraph, edit, prediction.summary))
+                        self.pending = (state, prediction, picture)
+                        self.notify(.preview(URL(fileURLWithPath: state.document).lastPathComponent, paragraph, edit, prediction.summary, picture))
                     } else {
                         self.active = false
                         self.notify(.phase(.ready, prediction.summary))
@@ -87,19 +117,23 @@ final class WordSession {
     }
 
     func dismiss() {
-        guard let (state, prediction) = pending else { return }
+        guard let (state, prediction, _) = pending else { return }
         pending = nil
         dismissed = Array((dismissed + [prediction.summary]).suffix(8))
         generate(expected: state)
     }
 
     func accept() {
-        guard let (state, prediction) = pending, !writing else { return }
+        guard let (state, prediction, picture) = pending, !writing else { return }
         pending = nil
         writing = true
         notify(.phase(.apply, "正在写入 Word…"))
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = Result { try WordBridge.apply(prediction, to: state) }
+            let result = Result {
+                try withExtendedLifetime(picture) {
+                    try WordBridge.apply(prediction, to: state, image: picture?.fragment)
+                }
+            }
             DispatchQueue.main.async {
                 self.writing = false
                 let shouldStop = self.stopAfterWrite

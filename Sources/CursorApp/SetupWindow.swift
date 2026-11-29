@@ -167,17 +167,26 @@ final class SetupWindow: NSWindow {
         help.stringValue = word ? "在 Word 正文中选择要修改的段落。" : "打开本地 PPTX，开始后切回 PowerPoint。"
         requestHint.stringValue = word ? "⌘↩ 生成 · ↩ 换行" : "⌘↩ 生成 · ↩ 换行\n只针对当前页；留空时自动预测。"
         instruction.editor.placeholder = word ? "例如：精简当前段落，保留数字和专有名词" : "例如：把标题改为市场分析，或添加太阳能电站照片"
-        privacy.stringValue = word ? "生成时会将当前段落、附近上下文和修改要求发送给所选模型。" : "当前页与最近编辑会发送给模型。需要素材时自动联网搜索。"
+        privacy.stringValue = word ? "当前段落、附近上下文和要求会发送给模型。配图时使用主题关键词搜索公开图片。" : "当前页与最近编辑会发送给模型。需要素材时自动联网搜索。"
         for option in [assetsButton, includePage, tabOption] { option.isHidden = word }
         clearPreview()
     }
 
-    func showWordPreview(_ edit: WordTextEdit, paragraph: WordParagraph, summary: String) {
+    func showWordPreview(_ edit: WordTextEdit, paragraph: WordParagraph, summary: String, picture: WordPicture?) {
+        if let picture {
+            wordScroll.isHidden = true
+            previewImage.isHidden = false
+            let anchor = String(paragraph.text.dropLast().prefix(42))
+            let caption = "插入到「" + anchor + "」之后\n" + picture.metadata.title + " · " + picture.metadata.license
+            showPreview(image: picture.image, summary: caption, direct: true, source: picture.metadata.sourceURL)
+            return
+        }
         previewImage.isHidden = true
         wordScroll.isHidden = false
         let content: NSAttributedString
         let textAttributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.labelColor]
         switch edit.operation {
+        case .insertImageAfter: return
         case .setAlignment:
             guard let from = paragraph.alignment, let to = WordAlignment(rawValue: edit.after) else { return }
             let detail = to == .distributed ? "（字间距以 Word 排版为准）" : ""

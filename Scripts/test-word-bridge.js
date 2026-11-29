@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const path = "/tmp/public.docx";
 let body, anchor, writes, reads, alignments;
 const doc = {
+    inlineShapes: [],
     posixFullName: () => path, name: () => "public.docx",
     textObject: {content: () => { reads++; return body; }, endOfContent: () => body.length},
     trackRevisions: () => false, protectionType: () => "no document protection"

@@ -1,5 +1,11 @@
 # Changelog
 
+## Office Cursor preview — build 62
+
+- Ask for a picture in Word and review the actual Commons image, its placement and source. Acceptance embeds the image after the selected paragraph with the source and license in its alternative text.
+- The Word search shares the PowerPoint public-domain/CC0 filters. If a model query yields no eligible images, it can try one shorter query. Python 3 and Pillow are checked only when an image is requested.
+- Resolve Word documents by full path and check native image anchors when guarding edits to complex paragraphs.
+
 ## Office Cursor preview — build 61
 
 - Preview and apply left, center, right, justified or distributed alignment to one Word body paragraph. Office Cursor checks the original alignment again before accepting and verifies the result in Word.

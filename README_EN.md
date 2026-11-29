@@ -1,10 +1,10 @@
-<p align="center"><img src="docs/media/hero.svg" alt="Office Cursor — Your next slide edit, made together." width="100%" /></p>
+<p align="center"><img src="docs/media/hero.svg" alt="Office Cursor — Edit Word documents and PowerPoint slides together." width="100%" /></p>
 
 <p align="center"><a href="README.md">简体中文</a> · English · <a href="https://genalyu.github.io/office-cursor/?lang=en">Watch demos</a> · <a href="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml">Build &amp; tests</a> · <a href="LICENSE">MIT</a></p>
 
 **Office Cursor helps you edit in Microsoft Word and PowerPoint on macOS.** Choose your editor, describe the change, review the suggestion and accept it in your document.
 
-- **Word** can rewrite a selected paragraph, insert another before or after it, or change its alignment. Review the proposed text, position or alignment, then accept the change directly in Word.
+- **Word** can rewrite a selected paragraph, insert another before or after it, change its alignment, or search for a public image to embed after it. Review the proposed text, position, alignment or image and its source, then accept the change directly in Word.
 - **PowerPoint** previews the next slide edit, accepts with Tab or a click, and searches for public images when a slide needs a photo.
 
 [Watch the Word editing demo](https://genalyu.github.io/office-cursor/?lang=en#word) · [Watch five PowerPoint edits](https://genalyu.github.io/office-cursor/?lang=en#demo)
@@ -29,6 +29,8 @@ The actual search result and review controls on the left; the accepted image in 
 
 The [24-second native-window walkthrough](https://genalyu.github.io/office-cursor/?lang=en#native) edits screenshots from this live test. **It is not continuous screen recording or a latency benchmark.** Watch inline, switch demos or download the MP4 on the bilingual player page. [Capture details and credits](docs/media/README.md).
 
+[Watch the 11-second Word image demo](https://genalyu.github.io/office-cursor/?lang=en#word-image). In Word, ask for a photo, review its source and accept it into the document. [See the image preview](docs/media/source/word-image-preview.jpg) · [See the saved Word document](docs/media/source/word-image-accepted.jpg)
+
 ## Features
 
 - Give an explicit editing request for the current slide, then preview and accept the proposed change.
@@ -46,7 +48,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 [Apple Silicon preview v0.1.0-preview.61](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.61/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.61)
 
-Unzip and open `Office Cursor.app`. Use Word mode with desktop Word, or PowerPoint mode with desktop PowerPoint, Python/Pillow and LibreOffice. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
+Unzip and open `Office Cursor.app`. Word image search needs Python 3 and Pillow. Use Word mode with desktop Word, or PowerPoint mode with desktop PowerPoint, Python/Pillow and LibreOffice. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
 Use **环境检查… (Environment Check)** in the app or menu to find missing local dependencies without reading the Keychain. The copyable summary excludes credentials, slide contents and full local paths. Installation checks do not verify model login or network access. [Troubleshooting guide](docs/USER-GUIDE.zh-CN.md#环境检查).
 
