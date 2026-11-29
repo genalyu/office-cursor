@@ -68,5 +68,7 @@ for mode in ["protected", "prediction", "already-stopped"] {
 }
 print("Cross-process shutdown waits for write/checkpoint, keeps run loop responsive, cancels prediction, rejects late previews")
 SWIFT
-swiftc Sources/CursorApp/EnvironmentDiagnostics.swift Sources/CursorApp/NativeSessionLauncher.swift "$tmp/main.swift" -o "$tmp/check"
+swift build --target CursorCore
+bin=$(swift build --show-bin-path)
+swiftc -I "$bin/Modules" "$bin"/CursorCore.build/*.swift.o Sources/CursorApp/EnvironmentDiagnostics.swift Sources/CursorApp/NativeSessionLauncher.swift "$tmp/main.swift" -o "$tmp/check"
 "$tmp/check" "$tmp"

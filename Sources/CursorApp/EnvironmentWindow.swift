@@ -1,4 +1,5 @@
 import AppKit
+import CursorCore
 import MacIntegration
 
 private final class EnvironmentContentView: NSView { override var isFlipped: Bool { true } }
@@ -72,7 +73,11 @@ final class EnvironmentWindow: NSWindow, NSWindowDelegate {
         center()
     }
 
-    func show() {
+    private var host: OfficeHost = .powerPoint
+
+    func show(for host: OfficeHost = .powerPoint) {
+        self.host = host
+        title = "Office Cursor · \(host.displayName) 环境检查"
         makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         refresh()
@@ -87,11 +92,12 @@ final class EnvironmentWindow: NSWindow, NSWindowDelegate {
         copyButton.isEnabled = false
         let codex = CodexInstallation.executable()
         let environment = NativeSessionLauncher.environment(codex: codex)
-        let powerpoint = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.Powerpoint")
+        let host = self.host
+        let application = NSWorkspace.shared.urlForApplication(withBundleIdentifier: host.bundleIdentifier)
         let resources = Bundle.main.resourceURL
         let model = modelState()
         DispatchQueue.global(qos: .userInitiated).async {
-            let result = EnvironmentDiagnostics.check(environment: environment, powerPoint: powerpoint, resources: resources, model: model)
+            let result = EnvironmentDiagnostics.check(environment: environment, host: host, application: application, resources: resources, model: model)
             DispatchQueue.main.async { [weak self] in
                 guard let self, self.request == token else { return }
                 self.report = result

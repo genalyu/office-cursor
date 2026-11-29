@@ -1,5 +1,9 @@
 # Changelog
 
+## Office Cursor preview — build 58
+
+- Check only the selected editor’s dependencies in the app and diagnostic CLI. The Word check verifies Microsoft Word, its native bridge, prompt, schema and model configuration without starting Python or probing LibreOffice.
+
 ## Office Cursor preview — build 57
 
 - Bind Word requests to the document shown in the window. Switching files requires selecting the new target. Both capture and model transport verify the document identity before sending paragraph context.

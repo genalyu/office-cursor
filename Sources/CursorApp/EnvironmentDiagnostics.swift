@@ -1,5 +1,6 @@
 import Foundation
 import Darwin
+import CursorCore
 
 struct EnvironmentDiagnostic {
     enum Status: String { case ready = "可用", review = "待确认", missing = "需处理" }
@@ -86,7 +87,7 @@ enum EnvironmentDiagnostics {
         return (nil, timedOut)
     }
 
-    static func check(environment: [String: String], powerPoint: URL?, resources: URL?, model: Model,
+    static func check(environment: [String: String], host: OfficeHost, application: URL?, resources: URL?, model: Model,
                       isExecutable: (String) -> Bool = FileManager.default.isExecutableFile(atPath:),
                       exists: (String) -> Bool = FileManager.default.fileExists(atPath:),
                       probe: (URL, [String: String], TimeInterval) -> ProbeResult = probePython,
@@ -95,34 +96,41 @@ enum EnvironmentDiagnostics {
         func add(_ title: String, _ status: EnvironmentDiagnostic.Status, _ detail: String, report: String? = nil) {
             items.append(EnvironmentDiagnostic(title: title, status: status, detail: detail, reportDetail: report ?? detail))
         }
-        add("PowerPoint", powerPoint == nil ? .missing : .ready,
-            powerPoint == nil ? "请安装桌面版 Microsoft PowerPoint，再打开并保存本地 PPTX。" : "已找到桌面版 PowerPoint。检查不会打开或修改文稿。")
-        let resolved = python(environment: environment, isExecutable: isExecutable, probe: probe, budget: budget)
-        let python = resolved.url
-        let timedOut = resolved.timedOut
-        if let python {
-            add("Python 与 Pillow", .ready, "使用：\(python.path)\nPillow 可正常导入。", report: "已找到可导入 Pillow 的 Python 3。")
-        } else {
-            add("Python 与 Pillow", .missing,
-                timedOut ? "部分 Python 检查超时。请按使用指南检查 Python/Pillow 安装或路径，然后重新检查。"
-                         : "未找到可用的 Python 3 + Pillow。查看使用指南的安装步骤后重新检查。")
+        add(host.displayName, application == nil ? .missing : .ready,
+            application == nil ? "请安装桌面版 Microsoft \(host.displayName)，再打开本地 .\(host.fileExtension) 文稿。" : "已找到桌面版 \(host.displayName)。")
+        let required: [String]
+        switch host {
+        case .powerPoint:
+            let resolved = python(environment: environment, isExecutable: isExecutable, probe: probe, budget: budget)
+            let python = resolved.url
+            let timedOut = resolved.timedOut
+            if let python {
+                add("Python 与 Pillow", .ready, "使用：\(python.path)\nPillow 可正常导入。", report: "已找到可导入 Pillow 的 Python 3。")
+            } else {
+                add("Python 与 Pillow", .missing,
+                    timedOut ? "部分 Python 检查超时。请按使用指南检查 Python/Pillow 安装或路径，然后重新检查。"
+                             : "未找到可用的 Python 3 + Pillow。查看使用指南的安装步骤后重新检查。")
+            }
+            let office = executable("soffice", environment: environment, isExecutable: isExecutable)
+                ?? (isExecutable("/Applications/LibreOffice.app/Contents/MacOS/soffice")
+                    ? URL(fileURLWithPath: "/Applications/LibreOffice.app/Contents/MacOS/soffice") : nil)
+            let converter = executable("pdftoppm", environment: environment, isExecutable: isExecutable) != nil
+                || isExecutable("/usr/bin/sips")
+            if office == nil {
+                add("预览渲染", .missing, "请安装 LibreOffice，用于文字、图片和图形的完整预览。安装后点击重新检查。")
+            } else if !converter {
+                add("预览渲染", .missing, "未找到系统图像转换工具 sips 或 pdftoppm。请查看使用指南的故障处理。")
+            } else { add("预览渲染", .ready, "已找到 LibreOffice 和图像转换工具。") }
+            required = ["stage-drawing.py", "web_assets.py", "shape_inserts.py",
+                        "OfficeCursor_MacIntegration.bundle/snapshot.js", "OfficeCursor_MacIntegration.bundle/render.applescript",
+                        "OfficeCursor_CursorCore.bundle/predict.txt", "OfficeCursor_CursorCore.bundle/prediction.json"]
+        case .word:
+            required = ["OfficeCursor_MacIntegration.bundle/word.js",
+                        "OfficeCursor_CursorCore.bundle/word-predict.txt", "OfficeCursor_CursorCore.bundle/word-schema.json"]
         }
-        let office = executable("soffice", environment: environment, isExecutable: isExecutable)
-            ?? (isExecutable("/Applications/LibreOffice.app/Contents/MacOS/soffice")
-                ? URL(fileURLWithPath: "/Applications/LibreOffice.app/Contents/MacOS/soffice") : nil)
-        let converter = executable("pdftoppm", environment: environment, isExecutable: isExecutable) != nil
-            || isExecutable("/usr/bin/sips")
-        if office == nil {
-            add("预览渲染", .missing, "请安装 LibreOffice，用于文字、图片和图形的完整预览。安装后点击重新检查。")
-        } else if !converter {
-            add("预览渲染", .missing, "未找到系统图像转换工具 sips 或 pdftoppm。请查看使用指南的故障处理。")
-        } else { add("预览渲染", .ready, "已找到 LibreOffice 和图像转换工具。") }
-        let required = ["stage-drawing.py", "web_assets.py", "shape_inserts.py",
-                        "OfficeCursor_MacIntegration.bundle/snapshot.js", "OfficeCursor_CursorCore.bundle/predict.txt"]
         let complete = resources.map { root in required.allSatisfy { exists(root.appendingPathComponent($0).path) } } ?? false
         add("应用组件", complete ? .ready : .missing,
-            complete ? "预测、素材搜索、图形生成和 PowerPoint 组件齐全。"
-                     : "应用组件不完整。请重新下载预览版；源码用户运行 Scripts/build-app.sh 后打开 dist 中的应用。")
+            complete ? "\(host.displayName) 编辑组件齐全。" : "缺少 \(host.displayName) 编辑组件。请重新下载预览版，或从源码重新构建。")
         switch model {
         case .unlockedAPI:
             add("模型连接", .ready, "当前 API 配置已解锁，可沿用现有密钥；服务可用性以实际请求为准。")

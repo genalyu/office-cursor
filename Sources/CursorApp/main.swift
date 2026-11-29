@@ -13,7 +13,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         if ModelSettings.hasSavedConnection { return .savedAPI }
         return CodexInstallation.executable() != nil ? .cli : .missing
     }, configureModel: { [weak self] in self?.chooseModel() })
-    @objc private func openEnvironment() { environmentWindow.show() }
+    @objc private func openEnvironment() { environmentWindow.show(for: host) }
     private var host: OfficeHost = .powerPoint
     private var wordDocument: URL?
     private var wordBinding = UUID()
@@ -1188,10 +1188,18 @@ if CommandLine.arguments.dropFirst().elementsEqual(["--check-model"]) {
     exit(0)
 }
 
-if CommandLine.arguments.dropFirst().elementsEqual(["--check-environment"]) {
+if CommandLine.arguments.dropFirst().first == "--check-environment" {
+    let host: OfficeHost
+    switch Array(CommandLine.arguments.dropFirst(2)) {
+    case [], ["powerpoint"]: host = .powerPoint
+    case ["word"]: host = .word
+    default:
+        FileHandle.standardError.write(Data("Usage: OfficeCursor --check-environment [word|powerpoint]\n".utf8))
+        exit(64)
+    }
     let codex = CodexInstallation.executable()
     let report = EnvironmentDiagnostics.check(environment: NativeSessionLauncher.environment(codex: codex),
-        powerPoint: NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.microsoft.Powerpoint"),
+        host: host, application: NSWorkspace.shared.urlForApplication(withBundleIdentifier: host.bundleIdentifier),
         resources: Bundle.main.resourceURL,
         model: ModelSettings.hasSavedConnection ? .savedAPI : (codex != nil ? .cli : .missing))
     print(report.text)

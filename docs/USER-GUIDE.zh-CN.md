@@ -1,16 +1,24 @@
 # Office Cursor for Mac
 
-在 PowerPoint 中预览下一步编辑，确认后用快捷键采纳。支持移动、缩放、旋转、文本和部分原生图形修改，以及素材插入。macOS 菜单栏应用，MIT 开源。
+Office Cursor 是 MIT 开源的 macOS 菜单栏应用。在 Word 中对照原文与改写建议，在 PowerPoint 中预览文字、图形和配图，确认后采纳。
 
-**当前状态：预览版。** 支持 macOS 13+ 与桌面版 Microsoft PowerPoint。模型输出需要用户确认；复杂替换可能只能另存为 PPTX 副本。正式签名、公证及跨版本兼容验证尚未完成。
+**当前状态：预览版。** 支持 macOS 13+ 与桌面版 Microsoft Word 或 PowerPoint。模型输出需要用户确认；复杂替换可能只能另存为 PPTX 副本。正式签名、公证及跨版本兼容验证尚未完成。
 
 ## 下载版开始
 
-从[项目首页的下载入口](../README.md#下载预览版)获取已验证的 Apple Silicon 预览包，解压后打开应用。下载包仍需要本机的 PowerPoint、Python/Pillow 和 LibreOffice。先点「环境检查…」确认这些依赖，再在「模型连接…」选择服务商；已有连接可沿用原密钥。Intel Mac 请使用下方源码构建。
+从[项目首页的下载入口](../README.md#下载预览版)获取已验证的 Apple Silicon 预览包，解压后打开应用。Word 模式需要桌面版 Word。PowerPoint 模式需要桌面版 PowerPoint、Python/Pillow 和 LibreOffice。先点「环境检查…」确认这些依赖，再在「模型连接…」选择服务商；已有连接可沿用原密钥。Intel Mac 请使用下方源码构建。
 
 ## 从源码开始
 
-需要 Xcode Command Line Tools（Swift 5.9+）、Python 3、Pillow、Microsoft PowerPoint 和 LibreOffice。模型可选已登录的 Codex CLI、OpenAI API 或阿里云百炼 API。
+构建应用需要 Xcode Command Line Tools（Swift 5.9+）。仅使用 Word 时，安装桌面版 Word 并运行以下命令。
+
+```sh
+./Scripts/build-app.sh
+./Scripts/check-environment.sh word
+open "dist/Office Cursor.app"
+```
+
+使用 PowerPoint 时还需安装桌面版 PowerPoint、Python 3、Pillow 和 LibreOffice。模型可选已登录的 Codex CLI、OpenAI API 或阿里云百炼 API。
 
 ```sh
 python3 -m venv .venv
@@ -89,9 +97,9 @@ Word 模式复用模型连接，支持 API 或已登录的 Codex CLI。模型收
 
 ## 环境检查
 
-控制窗口和菜单中的「环境检查…」检查 PowerPoint、Python/Pillow、LibreOffice、应用资源与模型配置是否存在，不读取钥匙串、不发送模型请求，也不打开或修改文稿。点击「重新检查」可在安装依赖后刷新；「复制诊断摘要」可用于反馈问题，摘要不包含密钥、文稿或完整本机路径。
+从第 58 版起，「环境检查…」跟随控制窗口选中的编辑器。Word 模式检查桌面版 Word、段落编辑组件与模型配置。PowerPoint 模式额外检查 Python/Pillow 和 LibreOffice。两种检查均在本机运行，无需输入密钥或打开文稿。点击「重新检查」可在安装依赖后刷新；「复制诊断摘要」可用于反馈问题，摘要不包含密钥、文稿或完整本机路径。
 
-检查与预测启动共用 Python 搜索路径，依次寻找可导入 Pillow 的解释器。环境检查与实际预测启动都使用同一探测逻辑：单个 Python 探测最多等待 2 秒，全部 Python 探测最多约 8 秒。卡住的候选会被结束，并在剩余时间内尝试后面的环境；全部失败会显示「环境未就绪」。启动期间显示「检查环境」及已用时间，暂停会清理正在探测的进程。这个期限不适用于模型请求、原生写入或整个启动流程。「本机依赖已就绪」只表示安装检查通过，模型登录、网络、权限和服务响应仍需实际生成建议验证。
+PowerPoint 环境检查与预测启动共用 Python 搜索路径，依次寻找可导入 Pillow 的解释器。环境检查与实际预测启动都使用同一探测逻辑：单个 Python 探测最多等待 2 秒，全部 Python 探测最多约 8 秒。卡住的候选会被结束，并在剩余时间内尝试后面的环境；全部失败会显示「环境未就绪」。启动期间显示「检查环境」及已用时间，暂停会清理正在探测的进程。这个期限不适用于模型请求、原生写入或整个启动流程。「本机依赖已就绪」只表示安装检查通过，模型登录、网络、权限和服务响应仍需实际生成建议验证。
 
 - 缺少 Python/Pillow：源码用户按上面的步骤创建 `.venv` 并安装 `requirements.txt`。使用下载版时，在 Homebrew、Anaconda、Miniconda 等可发现的 Python 中安装 Pillow；移动应用后重新检查。
 - 缺少 LibreOffice：从 [LibreOffice 官网](https://www.libreoffice.org/download/download-libreoffice/)安装 macOS 版本，然后重新检查。它用于完整预览，不替代 PowerPoint。
@@ -101,7 +109,8 @@ Word 模式复用模型连接，支持 API 或已登录的 Codex CLI。模型收
 源码目录中的 `Scripts/check-environment.sh` 优先调用已构建应用的相同检查；尚未构建时仅做源码构建环境初检。下载版也可在终端执行：
 
 ```sh
-"/Applications/Office Cursor.app/Contents/MacOS/OfficeCursor" --check-environment
+"/Applications/Office Cursor.app/Contents/MacOS/OfficeCursor" --check-environment powerpoint
+"/Applications/Office Cursor.app/Contents/MacOS/OfficeCursor" --check-environment word
 ```
 
 该命令不读密钥，缺少必需项时退出码为 1。`--show-environment-check` 可独立打开诊断窗口，不启动预测或模型授权。
