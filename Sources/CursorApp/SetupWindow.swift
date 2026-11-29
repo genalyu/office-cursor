@@ -9,7 +9,13 @@ final class SetupWindow: NSWindow {
     let wordDocumentButton = NSButton(title: "选择当前文稿", target: nil, action: nil)
     let hostPicker = NSSegmentedControl(labels: ["PowerPoint", "Word"], trackingMode: .selectOne, target: nil, action: nil)
     private let editorButton = NSButton()
-    private let help = NSTextField(wrappingLabelWithString: "")
+    private let optionsButton = NSButton()
+    private var optionsStack: NSStackView!
+    private var contentStack: NSStackView!
+    private var running = false
+    private var hasDocument = false
+    private var submittedRequest = ""
+    private var wordPreviewHeight: NSLayoutConstraint!
     private let requestHint = NSTextField(wrappingLabelWithString: "")
     private let privacy = NSTextField(wrappingLabelWithString: "")
     private let assetsButton = NSButton()
@@ -37,15 +43,13 @@ final class SetupWindow: NSWindow {
     let includePage = NSButton(checkboxWithTitle: "向模型提供当前幻灯片截图", target: nil, action: nil)
 
     init(owner: NSObject, includePageChanged: Selector, chooseImages: Selector, modelSettings: Selector, toggleTab: Selector, prefersTab: Bool, toggleSession: Selector, retry: Selector, returnToEditor: Selector, accept: Selector, dismiss: Selector, submitInstruction: Selector, environmentCheck: Selector) {
-        super.init(contentRect: NSRect(x: 0, y: 0, width: 560, height: 564),
+        super.init(contentRect: NSRect(x: 0, y: 0, width: 560, height: 340),
                    styleMask: [.titled, .closable], backing: .buffered, defer: false)
         title = "Office Cursor"
         isReleasedWhenClosed = false
         let heading = hostPicker
         hostPicker.selectedSegment = 0
 
-        help.stringValue = "打开本地 PPTX，开始后切回 PowerPoint。"
-        help.textColor = .secondaryLabelColor
         let assets = assetsButton
         assets.title = "选择图片素材…"
         assets.target = owner
@@ -70,7 +74,13 @@ final class SetupWindow: NSWindow {
         editor.title = "返回 PowerPoint"
         editor.target = owner
         editor.action = returnToEditor
-        let sessionControls = NSStackView(views: [sessionButton, retryButton, editor])
+        optionsButton.image = NSImage(systemSymbolName: "slider.horizontal.3", accessibilityDescription: nil)
+        optionsButton.bezelStyle = .texturedRounded
+        optionsButton.toolTip = "更多选项"
+        optionsButton.setAccessibilityLabel("更多选项")
+        optionsButton.target = self
+        optionsButton.action = #selector(toggleOptions)
+        let header = NSStackView(views: [heading, NSView(), optionsButton])
         instruction = InstructionEditor { [weak owner] in
             guard let owner else { return }
             NSApp.sendAction(submitInstruction, to: owner, from: nil)
@@ -79,20 +89,27 @@ final class SetupWindow: NSWindow {
         requestButton.target = owner
         requestButton.action = submitInstruction
         requestButton.bezelStyle = .rounded
-        requestHint.stringValue = "⌘↩ 生成 · ↩ 换行\n只针对当前页；留空时自动预测。"
+        requestButton.bezelColor = .controlAccentColor
+        instruction.editor.onChange = { [weak self] in self?.updateActions() }
+        requestHint.stringValue = "⌘↩ 提交"
         requestHint.font = .systemFont(ofSize: 11)
         requestHint.textColor = .secondaryLabelColor
-        let requestControls = NSStackView(views: [requestButton, requestHint])
+        let requestControls = NSStackView(views: [wordDocumentButton, requestButton, sessionButton, editor, requestHint])
         requestControls.spacing = 10
-        privacy.stringValue = "开始后，当前页与最近编辑会发送给模型；需要素材时自动联网搜索公开图片，你提供的图片是可选补充。截图默认关闭，密钥存于钥匙串。"
+        privacy.stringValue = "当前页与最近编辑会发送给模型。需要配图时自动搜索公开图片。"
         privacy.font = .systemFont(ofSize: 11)
         privacy.textColor = .secondaryLabelColor
         let diagnostics = NSButton(title: "环境检查…", target: owner, action: environmentCheck)
         wordDocumentButton.isHidden = true
-        let options = NSStackView(views: [assets, wordDocumentButton, settings, diagnostics])
+        let options = NSStackView(views: [settings, diagnostics, assets, retryButton])
+        optionsStack = NSStackView(views: [options, includePage, tabOption])
+        optionsStack.orientation = .vertical
+        optionsStack.alignment = .leading
+        optionsStack.spacing = 8
+        optionsStack.isHidden = true
         state.textColor = .secondaryLabelColor
         state.font = .systemFont(ofSize: 12)
-        phaseLabel.font = .monospacedDigitSystemFont(ofSize: 18, weight: .semibold)
+        phaseLabel.font = .monospacedDigitSystemFont(ofSize: 16, weight: .semibold)
         phaseLabel.setAccessibilityIdentifier("session-phase")
         previewImage.imageScaling = .scaleProportionallyUpOrDown
         previewImage.setAccessibilityLabel("当前建议预览")
@@ -102,6 +119,7 @@ final class SetupWindow: NSWindow {
         acceptButton.target = owner
         acceptButton.action = accept
         acceptButton.bezelStyle = .rounded
+        acceptButton.bezelColor = .controlAccentColor
         dismissButton.title = "忽略，换一条"
         dismissButton.target = owner
         dismissButton.action = dismiss
@@ -116,19 +134,33 @@ final class SetupWindow: NSWindow {
         wordPreview.textContainer?.widthTracksTextView = true
         wordScroll.documentView = wordPreview
         wordScroll.hasVerticalScroller = true
+        wordScroll.autohidesScrollers = true
+        wordScroll.wantsLayer = true
+        wordScroll.layer?.cornerRadius = 7
+        wordScroll.layer?.masksToBounds = true
+        wordPreview.textContainerInset = NSSize(width: 8, height: 8)
         wordScroll.isHidden = true
-        wordScroll.heightAnchor.constraint(equalToConstant: 180).isActive = true
+        wordPreviewHeight = wordScroll.heightAnchor.constraint(equalToConstant: 120)
+        wordPreviewHeight.isActive = true
         reviewStack = NSStackView(views: [wordScroll, previewImage, previewSummary, NSStackView(views: [acceptButton, dismissButton, sourceButton])])
         reviewStack.orientation = .vertical
         reviewStack.alignment = .leading
         reviewStack.spacing = 8
         reviewStack.isHidden = true
-        let stack = NSStackView(views: [heading, help, connection, phaseLabel, state, sessionControls, instruction, requestControls, reviewStack, options, includePage, tabOption, privacy])
+        connection.textColor = .secondaryLabelColor
+        connection.lineBreakMode = .byTruncatingMiddle
+        connection.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        let statusRow = NSStackView(views: [phaseLabel, connection])
+        statusRow.spacing = 12
+        let separator = NSBox()
+        separator.boxType = .separator
+        let stack = NSStackView(views: [header, statusRow, state, reviewStack, instruction, requestControls, optionsStack, separator, privacy])
+        contentStack = stack
         stack.orientation = .vertical
         stack.alignment = .leading
-        stack.spacing = 14
+        stack.spacing = 10
         stack.translatesAutoresizingMaskIntoConstraints = false
-        for label in [help, state, previewSummary, privacy] {
+        for label in [state, previewSummary, privacy] {
             label.preferredMaxLayoutWidth = 512
             label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         }
@@ -147,7 +179,9 @@ final class SetupWindow: NSWindow {
             stack.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 24),
             stack.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -24),
             stack.topAnchor.constraint(equalTo: container.topAnchor, constant: 20),
-            help.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            header.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            separator.widthAnchor.constraint(equalTo: stack.widthAnchor),
+            statusRow.widthAnchor.constraint(lessThanOrEqualTo: stack.widthAnchor),
             privacy.widthAnchor.constraint(equalTo: stack.widthAnchor),
             stack.bottomAnchor.constraint(equalTo: container.bottomAnchor, constant: -20),
             instruction.widthAnchor.constraint(equalTo: stack.widthAnchor),
@@ -157,6 +191,8 @@ final class SetupWindow: NSWindow {
             wordScroll.widthAnchor.constraint(equalTo: stack.widthAnchor),
             previewSummary.widthAnchor.constraint(equalTo: stack.widthAnchor)
         ])
+        updateActions()
+        fitContent()
         center()
     }
 
@@ -164,8 +200,6 @@ final class SetupWindow: NSWindow {
         hostPicker.selectedSegment = word ? 1 : 0
         wordDocumentButton.isHidden = !word
         editorButton.title = word ? "返回 Word" : "返回 PowerPoint"
-        help.stringValue = word ? "在 Word 正文中选择要修改的段落。" : "打开本地 PPTX，开始后切回 PowerPoint。"
-        requestHint.stringValue = word ? "⌘↩ 生成 · ↩ 换行" : "⌘↩ 生成 · ↩ 换行\n只针对当前页；留空时自动预测。"
         instruction.editor.placeholder = word ? "例如：精简当前段落，保留数字和专有名词" : "例如：把标题改为市场分析，或添加太阳能电站照片"
         privacy.stringValue = word ? "当前段落、附近上下文和要求会发送给模型。配图时使用主题关键词搜索公开图片。" : "当前页与最近编辑会发送给模型。需要素材时自动联网搜索。"
         for option in [assetsButton, includePage, tabOption] { option.isHidden = word }
@@ -205,19 +239,50 @@ final class SetupWindow: NSWindow {
         case .insertAfter:
             content = NSAttributedString(string: "定位段落\n" + edit.before + "\n\n在此之后新增\n" + edit.after, attributes: textAttributes)
         }
+        // Size short reviews to their content. Longer paragraphs keep their own scroll area.
+        let measured = content.boundingRect(with: NSSize(width: 472, height: CGFloat.greatestFiniteMagnitude),
+                                            options: [.usesLineFragmentOrigin, .usesFontLeading])
+        wordPreviewHeight.constant = min(180, max(76, ceil(measured.height) + 20))
         wordPreview.textStorage?.setAttributedString(content)
+        wordPreview.setAccessibilityHelp(summary)
         wordPreview.scrollRangeToVisible(NSRange(location: 0, length: 0))
-        previewSummary.stringValue = summary
+        previewSummary.isHidden = true
         sourceButton.isHidden = true
         acceptButton.title = "采纳当前建议"
         reviewStack.isHidden = false
-        resizeContent(height: 800)
+        updateActions()
+        fitContent()
     }
 
     func setRunning(_ running: Bool, canRetry: Bool, model: String, document: String?) {
+        self.running = running
+        hasDocument = document != nil
         sessionButton.title = running ? "暂停预测" : "开始预测"
         retryButton.isEnabled = canRetry
+        retryButton.isHidden = !canRetry
         connection.stringValue = model + (document.map { " · " + $0 } ?? (hostPicker.selectedSegment == 1 ? " · Word" : " · 等待本地 PPTX"))
+    }
+
+    @objc private func toggleOptions() {
+        optionsStack.isHidden.toggle()
+        optionsButton.state = optionsStack.isHidden ? .off : .on
+        updateActions()
+        fitContent()
+    }
+
+    func didSubmit(_ request: String) {
+        submittedRequest = request
+        updateActions()
+    }
+
+    private func updateActions() {
+        let needsDocument = hostPicker.selectedSegment == 1 && !hasDocument
+        let hasRequest = !instruction.text.isEmpty
+        wordDocumentButton.isHidden = hostPicker.selectedSegment != 1 || (hasDocument && optionsStack.isHidden)
+        sessionButton.isHidden = !running && (needsDocument || hasRequest)
+        requestButton.isHidden = !hasRequest || needsDocument || (running && instruction.text == submittedRequest)
+        requestHint.isHidden = requestButton.isHidden
+        editorButton.isHidden = !running && optionsStack.isHidden
     }
 
     func setStopping(_ stopping: Bool) {
@@ -230,7 +295,9 @@ final class SetupWindow: NSWindow {
         }
     }
 
-    func updatePhase(_ value: String) { phaseLabel.stringValue = value }
+    func updatePhase(_ value: String) {
+        if phaseLabel.stringValue != value { phaseLabel.stringValue = value }
+    }
 
     func setConnecting(_ connecting: Bool) {
         self.connecting = connecting
@@ -238,39 +305,44 @@ final class SetupWindow: NSWindow {
         sessionButton.isEnabled = !connecting
         requestButton.isEnabled = !connecting && !applying
         if connecting { retryButton.isEnabled = false }
+        updateActions()
     }
 
     @objc private func openSource() {
         if let sourceURL { NSWorkspace.shared.open(sourceURL) }
     }
 
-    private func resizeContent(height: CGFloat) {
+    private func fitContent() {
+        let height = max(300, ceil(contentStack.fittingSize.height) + 40)
         let available = (screen ?? NSScreen.main)?.visibleFrame.height ?? height + 30
         let size = frameRect(forContentRect: NSRect(x: 0, y: 0, width: 560, height: min(height, available - 40))).size
+        guard abs(frame.height - size.height) > 0.5 else { return }
         setFrame(NSRect(x: frame.minX, y: frame.maxY - size.height, width: size.width, height: size.height), display: true)
     }
 
     func showPreview(image: NSImage, summary: String, direct: Bool, source: URL?) {
         sourceURL = source.flatMap { $0.scheme == "https" && $0.host == "commons.wikimedia.org" ? $0 : nil }
         sourceButton.isHidden = sourceURL == nil
-        resizeContent(height: 834)
         acceptButton.title = direct ? "采纳当前建议" : "另存建议副本…"
         previewImage.image = image
+        previewSummary.isHidden = false
         previewSummary.stringValue = summary
         reviewStack.isHidden = false
         acceptButton.isEnabled = true
         dismissButton.isEnabled = true
+        fitContent()
     }
 
     func clearPreview() {
+        guard !reviewStack.isHidden else { return }
         reviewStack.isHidden = true
         wordScroll.isHidden = true
         wordPreview.string = ""
         previewImage.isHidden = false
         sourceURL = nil
-        resizeContent(height: 564)
         previewImage.image = nil
         previewSummary.stringValue = ""
+        fitContent()
     }
 
     func setApplying(_ applying: Bool) {
@@ -286,7 +358,10 @@ final class SetupWindow: NSWindow {
         if requestedInstruction == submitted { instruction.text = "" }
     }
 
-    func update(_ value: String) { state.stringValue = value }
+    func update(_ value: String) {
+        state.stringValue = value
+        state.isHidden = value == phaseLabel.stringValue
+    }
 }
 
 private extension WordAlignment {

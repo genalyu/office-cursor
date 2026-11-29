@@ -2,6 +2,7 @@ import AppKit
 
 /// A plain-text, multiline request editor with explicit submission.
 final class InstructionTextView: NSTextView {
+    var onChange: (() -> Void)?
     var onSubmit: (() -> Void)?
     var placeholder = "例如：把标题改为市场分析，或添加太阳能电站照片"
 
@@ -18,6 +19,7 @@ final class InstructionTextView: NSTextView {
 
     override func didChangeText() {
         super.didChangeText()
+        onChange?()
         needsDisplay = true
     }
 
@@ -40,7 +42,10 @@ final class InstructionEditor: NSScrollView {
 
     init(onSubmit: @escaping () -> Void) {
         super.init(frame: .zero)
-        borderType = .bezelBorder
+        borderType = .noBorder
+        wantsLayer = true
+        layer?.cornerRadius = 7
+        layer?.masksToBounds = true
         hasVerticalScroller = true
         autohidesScrollers = true
         editor.onSubmit = onSubmit
@@ -69,6 +74,7 @@ final class InstructionEditor: NSScrollView {
         get { editor.string.trimmingCharacters(in: .whitespacesAndNewlines) }
         set {
             editor.string = newValue
+            editor.onChange?()
             editor.needsDisplay = true
             editor.scrollRangeToVisible(NSRange(location: 0, length: 0))
         }

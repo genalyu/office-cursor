@@ -1,5 +1,11 @@
 # Changelog
 
+## Office Cursor preview — build 64
+
+- Focus the control window on the selected editor, current phase and next action. An empty request starts prediction, typing reveals submission, and a running request can be paused.
+- Put suggestions and acceptance above the request field. Short Word comparisons fit their content, with scrolling retained for long paragraphs.
+- Group model settings, diagnostics and optional PowerPoint inputs under More options.
+
 ## Office Cursor preview — build 63
 
 - Use Word image search and PowerPoint editing straight from the macOS download. It includes a private Python/Pillow runtime, and both editors can still use the existing model connection.

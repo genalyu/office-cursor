@@ -23,9 +23,9 @@ final class Controller: NSObject, NSApplicationDelegate {
         case .phase(let phase, let detail):
             self.setPhase(phase)
             self.message(detail)
-        case .preview(let document, let paragraph, let edit, let summary, let picture):
+        case .preview(_, let paragraph, let edit, let summary, let picture):
             self.setPhase(.preview)
-            self.message(document + " · 请核对修改")
+            self.message("请核对下方修改。")
             self.setup.showWordPreview(edit, paragraph: paragraph, summary: summary, picture: picture)
         case .accepted(let instruction):
             UserDefaults.standard.set(true, forKey: "hasUsedWord")
@@ -109,6 +109,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func generateWord(_ instruction: String) {
         guard !wordSession.writing, !connectingModel, modelLookup == nil else { return }
         guard let wordDocument else { bindWordDocument(); return }
+        setup.didSubmit(instruction)
         awaitingDocument = false
         if let api { wordSession.start(WordAPIPredictor(settings: api), document: wordDocument, instruction: instruction) }
         else if !ModelSettings.hasSavedConnection, let cli = CodexInstallation.executable() {
@@ -290,7 +291,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                         ? initialEditor : OfficeHost(bundleIdentifier: front?.bundleIdentifier)
                     self.followIdleEditor(editor)
                     if self.host == .powerPoint {
-                        self.message(self.awaitingDocument ? "等待 PowerPoint 前台文稿。" : "选择文稿后点击开始预测。")
+                        self.message(self.awaitingDocument ? "等待 PowerPoint 前台文稿。" : "在 PowerPoint 打开本地 PPTX 后开始预测。")
                         self.checkForDocument()
                     }
                     self.updateSessionControls()
@@ -597,6 +598,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             setPhase(.error); message("请先在模型连接中解锁已保存的密钥"); return
         }
         if host == .word { generateWord(text); return }
+        setup.didSubmit(text)
         stopNativeSession()
         if monitoring { monitoring = false; invalidate() }
         let request = UUID()
