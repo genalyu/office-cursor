@@ -1,5 +1,10 @@
 # Changelog
 
+## Office Cursor preview — build 65
+
+- Download up to two PowerPoint candidate thumbnails concurrently and retain the original Commons ranking. Word and PowerPoint reuse normalized public pixels when the live search returns the same file version and an eligible license.
+- Remember the last API endpoint and model when switching to Codex CLI. Returning to that API pre-fills its settings and can reuse its Keychain entry.
+
 ## Office Cursor preview — build 64
 
 - Focus the control window on the selected editor, current phase and next action. An empty request starts prediction, typing reveals submission, and a running request can be paused.

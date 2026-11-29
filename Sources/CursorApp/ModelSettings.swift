@@ -21,6 +21,13 @@ final class ModelSettings: NSObject {
 
     static var hasSavedConnection: Bool { defaults.string(forKey: "modelBase") != nil }
 
+    /// Only endpoint and model are needed to populate the settings form.
+    static func rememberedAPI(preferences: UserDefaults = .standard) -> APISettings? {
+        guard let base = preferences.string(forKey: "modelBase") ?? preferences.string(forKey: "lastAPIBase"),
+              APISettings.accepts(baseURL: base) else { return nil }
+        return APISettings(model: preferences.string(forKey: "modelName") ?? "qwen4-max", key: "", baseURL: base)
+    }
+
     static func restore() -> APISettings? {
         guard let base = defaults.string(forKey: "modelBase"),
               APISettings.accepts(baseURL: base), let key = secret(base) else { return nil }
@@ -83,7 +90,7 @@ final class ModelSettings: NSObject {
         endpoint.stringValue = matches ? current!.baseURL : (isBailian ? Self.beijing : APISettings.openAIBase)
         model.stringValue = matches ? current!.model : (isBailian ? "qwen4-max" : "gpt-5-mini")
         key.stringValue = ""
-        key.placeholderString = Self.hasSavedConnection ? "留空沿用已保存密钥，必要时由系统授权" : "输入 API 密钥"
+        key.placeholderString = matches ? "留空沿用已保存密钥，必要时由系统授权" : "输入 API 密钥"
         key.toolTip = "密钥存储在 macOS 钥匙串。输入新值可替换此地址的密钥。"
         for i in 1...3 { grid.row(at: i).isHidden = index == 2 }
         grid.row(at: 3).isHidden = !isBailian
@@ -100,6 +107,9 @@ final class ModelSettings: NSObject {
             let result = Result<ModelConnection, Error> {
                 switch request {
                 case .cli:
+                    if let base = preferences.string(forKey: "modelBase") {
+                        preferences.set(base, forKey: "lastAPIBase")
+                    }
                     preferences.removeObject(forKey: "modelBase")
                     return .cli
                 case let .api(base, model, typedKey, cachedSettings):
@@ -128,12 +138,13 @@ final class ModelSettings: NSObject {
     }
 
     private func show(_ settings: APISettings?) -> ModelConnectionRequest? {
-        current = settings
-        if current == nil, let base = Self.defaults.string(forKey: "modelBase"), APISettings.accepts(baseURL: base) {
-            current = APISettings(model: Self.defaults.string(forKey: "modelName") ?? "qwen4-max", key: "", baseURL: base)
-        }
+        current = settings ?? Self.rememberedAPI()
         provider.addItems(withTitles: ["阿里云百炼", "OpenAI", "Codex CLI"])
-        provider.selectItem(at: current.map { $0.baseURL == APISettings.openAIBase ? 1 : 0 } ?? 2)
+        if settings != nil || Self.hasSavedConnection, let current {
+            provider.selectItem(at: current.baseURL == APISettings.openAIBase ? 1 : 0)
+        } else {
+            provider.selectItem(at: 2)
+        }
         provider.target = self
         provider.action = #selector(changeProvider)
         for (label, field) in [("服务商", provider as NSView), ("模型", model), ("API 密钥", key), ("连接地址", endpoint)] {
@@ -158,7 +169,7 @@ final class ModelSettings: NSObject {
             panel.icon = NSImage(contentsOf: icon)
         }
         panel.messageText = "模型连接"
-        panel.informativeText = "API 模式会将当前页和编辑历史发送给所选服务商。密钥保存在此 Mac 的钥匙串中。"
+        panel.informativeText = "生成建议时，当前页或段落上下文会发送给所选模型服务。API 密钥保存在这台 Mac 的钥匙串中。"
         panel.accessoryView = grid
         panel.addButton(withTitle: "保存连接")
         panel.addButton(withTitle: "取消")

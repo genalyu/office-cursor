@@ -87,3 +87,17 @@ The initially unbound Word window showed one document-selection action. After bi
 A separate public PPTX exercised automatic image search from the compact PowerPoint window. With no reference uploaded, the model requested a Commons search and chose a public-domain satellite photo of Topaz Solar Farm. The session events recorded prediction, search, preview generation, foreground waiting, review and writing. The lower-left review exposed the Commons source. The saved PPTX contained a native picture with an embedded image relationship and all three original text labels.
 
 On the same Apple Silicon Mac with both Office hosts already running and the controller paused, opening a fresh public fixture selected Word mode in 43.7 ms and PowerPoint mode in 43.3 ms. Each interval starts before launching the file-open request and ends on receipt of the controller's mode-change message. One sample per host, with 1 ms log sampling. A separate 60-second paused-controller sample after an editing session recorded 35.586 ms combined process CPU, 142 interrupt wakeups, zero package-idle wakeups and 92.5 MiB resident at the end. No child process remained at the end. These figures cover this controller and exclude Office startup, inference and display latency.
+
+## Commons image preparation and model settings, build 65
+
+Consecutive requests were timed on one Apple Silicon Mac, against the live Commons service, using the distributed runtime. The model and Office writeback were excluded from these search-stage measurements. Both versions returned the same ordered source URLs and PNG hashes for every case.
+
+| Public search | PowerPoint candidate preparation, build 64 → 65 with an empty local cache | Repeated Word thumbnail, build 64 → 65 |
+| --- | --- | --- |
+| Topaz Solar Farm | 5.275 → 2.723 s (3 images) | 1.006 → 0.377 s |
+| Golden Gate Bridge | 2.849 → 2.278 s (2 images) | 1.189 → 0.481 s |
+| James Webb Space Telescope | 3.672 → 3.091 s (3 images) | 1.216 → 0.551 s |
+
+One paired run per topic. Each repeat performed a fresh license, URL and version lookup. Build 64 made another thumbnail request each time. Build 65 made none for those repeats. Network conditions and third-party caches can vary. Offline tests also exercise a changed file version or license, reordered network completions, failed downloads, unavailable storage, integrity errors, expiry and cache limits.
+
+In the packaged build 65 GUI, the existing CLI login produced a Word photo proposal from a public DOCX. Review showed the placement and public-domain source, acceptance entered writing and the next prediction began. The saved DOCX contained the exact benchmark PNG bytes and all four original paragraphs. A separate settings check started on CLI with an isolated remembered API endpoint and model name. Selecting the API in the form restored both fixture values, and cancelling kept CLI selected. No user credential was read for that form check.

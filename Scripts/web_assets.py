@@ -3,18 +3,69 @@
 Only public-domain/CC0 images are offered for automatic insertion. Sources and
 license metadata travel with the preview and the picture's alternative text.
 """
+import hashlib
 import io
 import json
 import re
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing, nullcontext
+from itertools import islice
 import time
 from html import unescape
 from pathlib import Path
 from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
+try:
+    import sqlite3
+except ImportError:  # Some source-build interpreters omit this optional module.
+    sqlite3 = None
+
+
 USER_AGENT = "OfficeCursor/0.1 (https://github.com/genalyu/office-cursor)"
 IMAGE_HOSTS = {"upload.wikimedia.org", "thumb.wikimedia.org"}
 HOSTS = IMAGE_HOSTS | {"commons.wikimedia.org"}
+CACHE_DB = Path.home() / "Library/Caches/io.github.genalyu.pptcursor/commons/thumbnails-v1.sqlite3"
+CACHE_BYTES = 32 * 1024 * 1024
+CACHE_AGE = 86400
+
+
+def cached_pixels(key):
+    if not key or sqlite3 is None:
+        return None
+    try:
+        if not CACHE_DB.is_file():
+            return None
+        with closing(sqlite3.connect(CACHE_DB, timeout=0.05)) as db:
+            row = db.execute("SELECT pixels, digest FROM thumbnails WHERE key=? AND created>=?",
+                             (key, time.time() - CACHE_AGE)).fetchone()
+        if row and isinstance(row[0], bytes) and hashlib.sha256(row[0]).digest() == row[1]:
+            return row[0]
+    except (OSError, sqlite3.Error):
+        pass
+    return None
+
+
+def remember_pixels(key, pixels):
+    if not key or sqlite3 is None or len(pixels) > CACHE_BYTES // 4:
+        return
+    try:
+        CACHE_DB.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with closing(sqlite3.connect(CACHE_DB, timeout=0.05)) as db, db:
+            db.execute("""CREATE TABLE IF NOT EXISTS thumbnails
+                          (key TEXT PRIMARY KEY, created REAL, pixels BLOB, digest BLOB)""")
+            db.execute("DELETE FROM thumbnails WHERE created < ?", (time.time() - CACHE_AGE,))
+            db.execute("INSERT OR REPLACE INTO thumbnails VALUES (?, ?, ?, ?)",
+                       (key, time.time(), pixels, hashlib.sha256(pixels).digest()))
+            # Both editors can publish at once. Enforce both bounds inside the write transaction.
+            db.execute("""DELETE FROM thumbnails WHERE key IN (
+                          SELECT key FROM (
+                            SELECT key, row_number() OVER newest AS count,
+                                   sum(length(pixels)) OVER newest AS bytes
+                            FROM thumbnails WINDOW newest AS (ORDER BY created DESC, key)
+                          ) WHERE count > 64 OR bytes > ?)""", (CACHE_BYTES,))
+    except (OSError, sqlite3.Error):
+        pass  # A read-only, busy or damaged cache must never block an edit.
 
 
 def allowed_url(url):
@@ -73,7 +124,10 @@ def candidates(payload):
             continue
         if not str(info.get("mime", "")).startswith("image/"):
             continue
-        result.append({"title": plain(page.get("title", "Image")).removeprefix("File:"),
+        revision = info.get("sha1")
+        key = (hashlib.sha256((image_url + "\n" + revision).encode()).hexdigest()
+               if isinstance(revision, str) and re.fullmatch(r"[0-9a-zA-Z]{20,64}", revision) else None)
+        result.append({"cacheKey": key, "title": plain(page.get("title", "Image")).removeprefix("File:"),
                        "sourceURL": page_url, "imageURL": image_url, "license": license_name,
                        "creator": value("Artist"), "credit": value("Credit")})
     return result
@@ -90,7 +144,7 @@ def search_images(query, directory, check_current=None, *, limit=3, prefer_title
         check_current()
     params = {"action": "query", "format": "json", "formatversion": 2,
               "generator": "search", "gsrsearch": query.strip(), "gsrnamespace": 6,
-              "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|mime|extmetadata", "iiurlwidth": 1200}
+              "gsrlimit": 20, "prop": "imageinfo", "iiprop": "url|mime|extmetadata|sha1", "iiurlwidth": 1200}
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     assets = []
@@ -119,23 +173,49 @@ def search_images(query, directory, check_current=None, *, limit=3, prefer_title
                     seen.add(item["sourceURL"])
                     yield item
 
-    for item in ranked_candidates():
-        if len(assets) >= limit or time.monotonic() >= deadline:
-            break
-        if check_current:
-            check_current()
+    def download(item):
+        pixels = cached_pixels(item["cacheKey"])
+        if pixels is not None:
+            return pixels, True
         try:
-            data = fetch(item["imageURL"], 8_000_000)
-            with Image.open(io.BytesIO(data)) as original:
-                if original.format not in {"PNG", "JPEG", "WEBP"} or original.width * original.height > 30_000_000:
+            return fetch(item["imageURL"], 8_000_000), False
+        except (OSError, ValueError):
+            return None, False
+
+    # Commons metadata stays serial. Overlap at most two thumbnail reads while
+    # decoding one image at a time, retaining search rank even on slow responses.
+    ranked = ranked_candidates()
+    workers = ThreadPoolExecutor(max_workers=2) if limit > 1 else nullcontext()
+    with workers as pool:
+        while len(assets) < limit and time.monotonic() < deadline:
+            if check_current:
+                check_current()
+            batch = list(islice(ranked, min(2, limit - len(assets))))
+            if not batch or time.monotonic() >= deadline:
+                break
+            downloads = pool.map(download, batch) if pool and len(batch) > 1 else map(download, batch)
+            for item, (data, cached) in zip(batch, downloads):
+                if check_current:
+                    check_current()
+                if data is None:
                     continue
-                image = ImageOps.exif_transpose(original)
-                image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+                key = item.pop("cacheKey")
                 path = directory / f"web-{len(assets)}.png"
-                image.convert("RGBA").save(path)
-            assets.append({**item, "path": path})
-        except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
-            continue
+                try:
+                    if cached:
+                        path.write_bytes(data)
+                    else:
+                        with Image.open(io.BytesIO(data)) as original:
+                            if original.format not in {"PNG", "JPEG", "WEBP"} or original.width * original.height > 30_000_000:
+                                continue
+                            image = ImageOps.exif_transpose(original)
+                            image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+                            image.convert("RGBA").save(path)
+                        if key:
+                            remember_pixels(key, path.read_bytes())
+                    assets.append({**item, "path": path})
+                except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+                    continue
     if check_current:
         check_current()
     return assets

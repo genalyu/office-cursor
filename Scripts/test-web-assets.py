@@ -1,7 +1,9 @@
 import importlib.util
 import io
 import json
+import sqlite3
 import tempfile
+import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -24,6 +26,92 @@ def page(license_name="Public domain", image="https://upload.wikimedia.org/image
 
 
 class WebAssetTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        cache = patch.object(web_assets, "CACHE_DB", self.root / "cache" / "thumbs.sqlite3")
+        cache.start()
+        self.addCleanup(cache.stop)
+
+    def test_each_reuse_requires_a_current_license_and_matching_file_revision(self):
+        item = page()
+        info = item["imageinfo"][0]
+        info["sha1"] = "a" * 40
+        png = io.BytesIO()
+        Image.new("RGB", (12, 8), "red").save(png, "PNG")
+        downloads = []
+
+        def fetch(url, _limit):
+            if url.startswith("https://commons.wikimedia.org/w/api.php?"):
+                self.assertIn("sha1", url)
+                return json.dumps({"query": {"pages": [item]}}).encode()
+            downloads.append(url)
+            return png.getvalue()
+
+        with patch.object(web_assets, "fetch", side_effect=fetch):
+            first = web_assets.search_images("solar", self.root / "a")[0]
+            info["extmetadata"]["Artist"]["value"] = "Updated source"
+            second = web_assets.search_images("another query", self.root / "b")[0]
+            self.assertEqual(first["path"].read_bytes(), second["path"].read_bytes())
+            self.assertEqual(second["creator"], "Updated source")
+            self.assertEqual(len(downloads), 1)
+            info["extmetadata"]["LicenseShortName"]["value"] = "CC BY"
+            self.assertEqual(web_assets.search_images("solar", self.root / "c"), [])
+            info["extmetadata"]["LicenseShortName"]["value"] = "CC0"
+            info["sha1"] = "b" * 40
+            web_assets.search_images("solar", self.root / "d")
+            self.assertEqual(len(downloads), 2)
+
+    def test_cache_limits_expiry_corruption_and_unwritable_storage(self):
+        with patch.object(web_assets, "CACHE_BYTES", 32):
+            for n in range(12):
+                web_assets.remember_pixels(str(n), b"12345678")
+            with sqlite3.connect(web_assets.CACHE_DB) as db:
+                self.assertLessEqual(db.execute("SELECT sum(length(pixels)) FROM thumbnails").fetchone()[0], 32)
+                db.execute("UPDATE thumbnails SET pixels='bad' WHERE key='11'")
+            self.assertIsNone(web_assets.cached_pixels("11"))
+            self.assertEqual(web_assets.cached_pixels("10"), b"12345678")
+            with patch.object(web_assets.time, "time", return_value=10**15):
+                self.assertIsNone(web_assets.cached_pixels("10"))
+        for n in range(70):
+            web_assets.remember_pixels(str(n), b"x")
+        with sqlite3.connect(web_assets.CACHE_DB) as db:
+            self.assertEqual(db.execute("SELECT count(*) FROM thumbnails").fetchone()[0], 64)
+            db.execute("BEGIN EXCLUSIVE")
+            self.assertIsNone(web_assets.cached_pixels("69"))
+            web_assets.remember_pixels("busy", b"optional")
+        with patch.object(web_assets, "CACHE_DB", self.root):
+            web_assets.remember_pixels("key", b"data")
+            self.assertIsNone(web_assets.cached_pixels("key"))
+
+    def test_parallel_thumbnail_reads_keep_rank_and_replace_failed_candidates(self):
+        pages = []
+        png = io.BytesIO()
+        Image.new("RGB", (12, 8), "blue").save(png, "PNG")
+        for n in range(4):
+            item = page(image=f"https://upload.wikimedia.org/{n}.png")
+            item["title"] = f"File:{n}.png"
+            item["imageinfo"][0]["descriptionurl"] += str(n)
+            pages.append(item)
+        second_finished = threading.Event()
+
+        def fetch(url, _limit):
+            if "/w/api.php?" in url:
+                return json.dumps({"query": {"pages": pages}}).encode()
+            if url.endswith("/0.png"):
+                self.assertTrue(second_finished.wait(2), "thumbnail reads did not overlap")
+            if url.endswith("/1.png"):
+                second_finished.set()
+            if url.endswith("/2.png"):
+                raise OSError("unavailable")
+            return png.getvalue()
+
+        with patch.object(web_assets, "fetch", side_effect=fetch):
+            assets = web_assets.search_images("solar", self.root)
+            self.assertEqual([a["title"] for a in assets], ["0.png", "1.png", "3.png"])
+            self.assertEqual([a["path"].name for a in assets], ["web-0.png", "web-1.png", "web-2.png"])
+
     def test_commons_thumbnail_host_and_source(self):
         thumb = "https://thumb.wikimedia.org/wikipedia/commons/thumb/example.png"
         entry = page(image=thumb)

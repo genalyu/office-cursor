@@ -63,6 +63,16 @@ ModelSettings.resolve(.api(base: base, model: "typed", typedKey: "test-only", ca
 waitForResult()
 guard case .success(.api(let typed)) = result! else { fatalError() }
 precondition(typed.model == "typed")
+for _ in 0..<2 {
+    result = nil
+    ModelSettings.resolve(.cli, preferences: preferences, loadKey: { _ in fatalError("CLI read a key") },
+        writeKey: { _, _, _ in fatalError("CLI wrote a key") }) { result = $0 }
+    waitForResult()
+    guard case .success(.cli) = result! else { fatalError() }
+    precondition(preferences.string(forKey: "modelBase") == nil)
+    let previous = ModelSettings.rememberedAPI(preferences: preferences)
+    precondition(previous?.baseURL == base && previous?.model == "cached")
+}
 print("Authorization wait leaves the main run loop responsive; cached, denied and new-key paths passed")
 SWIFT
 swiftc -I "$bin/Modules" Sources/CursorApp/ModelSettings.swift "$tmp/main.swift" "$bin"/CursorCore.build/*.swift.o -o "$tmp/check"
