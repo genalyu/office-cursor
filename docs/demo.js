@@ -18,13 +18,13 @@ const status = document.querySelector('#playback-status');
 let selected;
 if (english) {
   document.documentElement.lang = 'en';
-  document.title = 'PPT Cursor · Workflow demos';
+  document.title = 'Office Cursor · Workflow demos';
   document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = copy[el.dataset.i18n]; });
-  document.querySelector('#install-link').href = 'https://github.com/genalyu/ppt-cursor/blob/main/README_EN.md#download';
+  document.querySelector('#install-link').href = 'https://github.com/genalyu/office-cursor/blob/main/README_EN.md#download';
   document.querySelector('nav').setAttribute('aria-label','Page navigation');
   document.querySelector('#showcase').setAttribute('aria-label','Workflow demos');
   document.querySelector('#clip-picker').setAttribute('aria-label','Choose a demo');
-  player.setAttribute('aria-label','PPT Cursor workflow demo');
+  player.setAttribute('aria-label','Office Cursor workflow demo');
 }
 function updatePlayLabel() { play.textContent = player.paused ? (english ? copy.play : '播放演示') : (english ? copy.pause : '暂停播放'); }
 function selectClip(key) {

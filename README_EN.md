@@ -1,8 +1,10 @@
-<p align="center"><img src="docs/media/hero.svg" alt="PPT Cursor — Your next slide edit, made together." width="100%" /></p>
+<p align="center"><img src="docs/media/hero.svg" alt="Office Cursor — Your next slide edit, made together." width="100%" /></p>
 
-<p align="center"><a href="README.md">简体中文</a> · English · <a href="https://genalyu.github.io/ppt-cursor/?lang=en">Watch demos</a> · <a href="https://github.com/genalyu/ppt-cursor/actions/workflows/preview.yml">Build &amp; tests</a> · <a href="LICENSE">MIT</a></p>
+<p align="center"><a href="README.md">简体中文</a> · English · <a href="https://genalyu.github.io/office-cursor/?lang=en">Watch demos</a> · <a href="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml">Build &amp; tests</a> · <a href="LICENSE">MIT</a></p>
 
-**An open-source AI editing companion for PowerPoint on macOS.** Keep working in your PPTX. PPT Cursor uses the current slide and recent edits to suggest what comes next. Review the preview, then press Tab or click Accept. Use ⌥⌘Return while editing text.
+**The project is now Office Cursor (office-cursor).** Build 55 ships PowerPoint support as `PPT Cursor.app`. Follow [development of the combined Word and PowerPoint app](https://github.com/genalyu/office-cursor/pull/1).
+
+**An open-source AI editing companion for PowerPoint on macOS.** Keep working in your PPTX. Office Cursor uses the current slide and recent edits to suggest what comes next. Review the preview, then press Tab or click Accept. Use ⌥⌘Return while editing text.
 
 You keep the final say. Every write rechecks the document and slide baseline.
 
@@ -10,11 +12,11 @@ You keep the final say. Every write rechecks the document and slide baseline.
 
 ## See the workflow
 
-[18-second overview](https://genalyu.github.io/ppt-cursor/?lang=en#promo) · [74-second demo](https://genalyu.github.io/ppt-cursor/?lang=en#demo) · [Captions and credits](docs/media/README.md)
+[18-second overview](https://genalyu.github.io/office-cursor/?lang=en#promo) · [74-second demo](https://genalyu.github.io/office-cursor/?lang=en#demo) · [Captions and credits](docs/media/README.md)
 
 An edited replay of real model previews: five consecutive accepted edits, an explicit text-edit request, and an autonomously searched image. **Not a real-time screen recording; scene durations are not latency measurements.**
 
-[![PPT Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/ppt-cursor/?lang=en#demo)
+[![Office Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/office-cursor/?lang=en#demo)
 
 ### Real application windows
 
@@ -22,7 +24,7 @@ The actual search result and review controls on the left; the accepted image in 
 
 <table><tr><td width="33%"><a href="docs/media/source/native-review.png"><img src="docs/media/source/native-review.png" alt="Native control window with searched image preview, acceptance controls and source link" /></a></td><td width="67%"><a href="docs/media/source/native-accepted.png"><img src="docs/media/source/native-accepted.png" alt="Actual PowerPoint window after native image insertion" /></a></td></tr></table>
 
-The [24-second native-window walkthrough](https://genalyu.github.io/ppt-cursor/?lang=en#native) edits screenshots from this live test. **It is not continuous screen recording or a latency benchmark.** Watch inline, switch demos or download the MP4 on the bilingual player page. [Capture details and credits](docs/media/README.md).
+The [24-second native-window walkthrough](https://genalyu.github.io/office-cursor/?lang=en#native) edits screenshots from this live test. **It is not continuous screen recording or a latency benchmark.** Watch inline, switch demos or download the MP4 on the bilingual player page. [Capture details and credits](docs/media/README.md).
 
 ## Features
 
@@ -39,7 +41,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.55](https://github.com/genalyu/ppt-cursor/releases/download/v0.1.0-preview.55/PPT-Cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/ppt-cursor/releases/tag/v0.1.0-preview.55)
+[Apple Silicon preview v0.1.0-preview.55](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.55/PPT-Cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.55)
 
 Unzip and open `PPT Cursor.app`. PowerPoint, Python 3 with Pillow and LibreOffice are still required locally. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
@@ -50,8 +52,8 @@ Use **环境检查… (Environment Check)** in the app or menu to find missing l
 Install Xcode Command Line Tools (Swift 5.9+), Python 3, PowerPoint and LibreOffice, then:
 
 ```sh
-git clone https://github.com/genalyu/ppt-cursor.git
-cd ppt-cursor
+git clone https://github.com/genalyu/office-cursor.git
+cd office-cursor
 python3 -m venv .venv
 . .venv/bin/activate
 pip install -r requirements.txt
@@ -60,7 +62,7 @@ pip install -r requirements.txt
 open "dist/PPT Cursor.app"
 ```
 
-[Other releases](https://github.com/genalyu/ppt-cursor/releases): check the commit, architecture and dependencies. Source builds discover the repository's `.venv`; relocated apps require a Python installation with Pillow in a supported location.
+[Other releases](https://github.com/genalyu/office-cursor/releases): check the commit, architecture and dependencies. Source builds discover the repository's `.venv`; relocated apps require a Python installation with Pillow in a supported location.
 
 1. Open a copy of [Tab-Demo.pptx](Examples/Tab-Demo.pptx) in PowerPoint.
 2. Configure Codex CLI, OpenAI or Alibaba Cloud Bailian in the model settings. API keys stay in macOS Keychain; Codex CLI must already be signed in.
@@ -100,4 +102,4 @@ Accepted snapshots are cached locally for at most twelve pages and seven days, w
 python3 Scripts/test-fast-preview.py --benchmark # optional LibreOffice comparison
 ```
 
-[Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/genalyu/ppt-cursor/issues/new/choose) · [MIT License](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/genalyu/office-cursor/issues/new/choose) · [MIT License](LICENSE)

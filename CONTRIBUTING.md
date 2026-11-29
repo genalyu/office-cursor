@@ -1,6 +1,6 @@
-# Contributing to PPT Cursor
+# Contributing to Office Cursor
 
-PPT Cursor is a macOS menu bar application for PowerPoint. The project uses Swift/AppKit for the UI and PowerPoint bridge, and Python for the staged DrawingML pipeline.
+Office Cursor is a macOS menu bar application for PowerPoint. The project uses Swift/AppKit for the UI and PowerPoint bridge, and Python for the staged DrawingML pipeline.
 
 ## Development
 
