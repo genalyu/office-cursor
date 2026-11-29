@@ -35,3 +35,5 @@ python3 Scripts/build-demo-media.py
 ```
 
 The default font is macOS Arial. On other platforms set `PPT_CURSOR_VIDEO_FONT` to an installed TrueType font. There is no paid-media or model dependency in the media build. Rendered frames remain available so the public media can be reproduced without accessing a private presentation or provider account.
+
+The 9-second Word walkthrough uses the public Word demo fixture and two native window captures in `source/word-review.png` and `source/word-result.png`. The first frame shows the real CLI proposal and the second frame shows the accepted sentence in Word. The clip uses edited screenshots.

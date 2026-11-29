@@ -25,7 +25,13 @@ open "dist/Office Cursor.app"
 
 [发布记录](https://github.com/genalyu/office-cursor/releases)列出每版修复；请使用项目首页推荐的已验证版本。测试包使用临时签名，尚未 Apple 公证。
 
-## 使用流程
+## 在 Word 中使用
+
+在 Microsoft Word 打开本地 DOCX，把光标放在要改写的正文段落。回到 Office Cursor，选择窗口顶部的 Word 并核对窗口显示的文件名。切换到其他文稿后，点击「选择当前文稿」重新绑定目标。输入要求后按 ⌘Return，或直接点击「开始预测」。窗口显示原文与建议。点击采纳会重新核对文稿、选区和原文，在 Word 中修改对应文字，随后检查下一条建议。点击忽略会对同一段落重新生成。模型返回无需修改时，会显示原因并等候新要求。
+
+Word 模式复用模型连接，支持 API 或已登录的 Codex CLI。模型收到当前段落、附近上下文和本次要求。段落之外的全文仅用于本机比对。当前预览版支持正文单段文字修改。包含表格、域或嵌入对象的目标段落，以及保护或跟踪修订状态的文稿，会在直接写入时受到限制。PowerPoint 的配图和格式功能见下文。
+
+## 在 PowerPoint 中使用
 
 1. 在 PowerPoint 普通视图打开并保存一个本地 `.pptx`。可先使用仓库中的 `Examples/Tab-Demo.pptx` 副本。
 2. 打开 Office Cursor 的控制窗口，在「模型连接…」选择服务商、填写模型和密钥。密钥保存在此 Mac 的钥匙串，重启后保留；切换到 Codex CLI 不会删除钥匙串中的 API 密钥。
@@ -95,7 +101,7 @@ open "dist/Office Cursor.app"
 源码目录中的 `Scripts/check-environment.sh` 优先调用已构建应用的相同检查；尚未构建时仅做源码构建环境初检。下载版也可在终端执行：
 
 ```sh
-"/Applications/PPT Cursor.app/Contents/MacOS/PPTCursor" --check-environment
+"/Applications/Office Cursor.app/Contents/MacOS/OfficeCursor" --check-environment
 ```
 
 该命令不读密钥，缺少必需项时退出码为 1。`--show-environment-check` 可独立打开诊断窗口，不启动预测或模型授权。

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560" role="img" aria-labelledby="title desc">
-<title id="title">Office Cursor — Your next slide edit, together.</title>
-<desc id="desc">An open-source PowerPoint companion for macOS. Workflow illustration: edit, preview, accept, continue.</desc>
+<title id="title">Office Cursor — Collaborative editing in Word and PowerPoint.</title>
+<desc id="desc">An open-source Word and PowerPoint companion for macOS. Workflow illustration: edit, preview, accept, continue.</desc>
 <defs>
   <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101f32"/><stop offset="1" stop-color="#12424b"/></linearGradient>
   <linearGradient id="card" x2="0" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f0f8f8"/></linearGradient>
@@ -11,14 +11,14 @@
 <rect x="64" y="60" width="116" height="30" rx="15" fill="#244653"/>
 <text x="122" y="80" text-anchor="middle" fill="#93e8e1" font-size="12" font-weight="700" letter-spacing="1.4">OPEN SOURCE</text>
 <text x="64" y="168" fill="white" font-size="62" font-weight="750" letter-spacing="-2">Office Cursor</text>
-<text x="64" y="232" fill="white" font-size="34" font-weight="600">Your next slide edit.</text>
-<text x="64" y="279" fill="#7de1d7" font-size="34" font-weight="600">Made together.</text>
-<text x="64" y="332" fill="#bdcfd5" font-size="19">Stay in PowerPoint. Preview the AI’s idea.</text>
+<text x="64" y="232" fill="white" font-size="34" font-weight="600">Edit in Word.</text>
+<text x="64" y="279" fill="#7de1d7" font-size="34" font-weight="600">Design in PowerPoint.</text>
+<text x="64" y="332" fill="#bdcfd5" font-size="19">Review each suggestion in your document.</text>
 <text x="64" y="363" fill="#bdcfd5" font-size="19">Keep the final say.</text>
 <rect x="64" y="414" width="72" height="44" rx="10" fill="#f0fbf9"/>
 <text x="100" y="443" text-anchor="middle" fill="#133b45" font-size="21" font-weight="700">Tab</text>
 <text x="151" y="442" fill="#e2eeee" font-size="17">Preview → Accept → Continue</text>
-<text x="64" y="512" fill="#91adb7" font-size="13">macOS · PowerPoint · Bring your model · MIT</text>
+<text x="64" y="512" fill="#91adb7" font-size="13">macOS · Word and PowerPoint · MIT</text>
 <g transform="translate(674 98)" filter="url(#shadow)">
   <rect width="542" height="340" rx="18" fill="url(#card)"/>
   <rect width="542" height="42" rx="18" fill="#e5eeee"/><path d="M0 22H542V42H0Z" fill="#e5eeee"/>
