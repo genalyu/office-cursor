@@ -29,6 +29,7 @@ python3 Scripts/test-native-bootstrap.py
 ./Scripts/test-preview-placement.sh
 ./Scripts/test-document-follow.sh
 ./Scripts/test-api-prediction.sh
+./Scripts/test-word-core.sh
 ./Scripts/test-style-bridge.sh
 ./Scripts/test-staged-recovery.sh
 ./Scripts/test-session-shutdown.sh

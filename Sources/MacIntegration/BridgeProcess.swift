@@ -15,7 +15,7 @@ enum BridgeProcess {
         var didExpire: Bool { lock.lock(); defer { lock.unlock() }; return expired }
     }
 
-    static func collect(_ process: Process, arguments: [String], readTimeout: TimeInterval = 30) throws -> Data {
+    static func collect(_ process: Process, arguments: [String], readTimeout: TimeInterval = 30, applicationName: String = "PowerPoint") throws -> Data {
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
@@ -41,7 +41,7 @@ enum BridgeProcess {
         defer { terminate.cancel(); forceReadExit.cancel() }
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        if deadline.didExpire { throw BridgeFailure(timeoutMessage) }
+        if deadline.didExpire { throw BridgeFailure(timeoutMessage.replacingOccurrences(of: "PowerPoint", with: applicationName)) }
         return data
     }
 }
