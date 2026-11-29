@@ -10,7 +10,7 @@ Office Cursor 是 MIT 开源的 macOS 菜单栏应用。在 Word 中对照原文
 
 ## 从源码开始
 
-构建应用需要 Xcode Command Line Tools（Swift 5.9+）。仅使用 Word 时，安装桌面版 Word 并运行以下命令。
+构建应用需要 Xcode Command Line Tools（Swift 5.9+）。仅使用 Word 的文字与段落格式功能时，安装桌面版 Word 并运行以下命令。
 
 ```sh
 ./Scripts/build-app.sh
@@ -18,7 +18,7 @@ Office Cursor 是 MIT 开源的 macOS 菜单栏应用。在 Word 中对照原文
 open "dist/Office Cursor.app"
 ```
 
-使用 PowerPoint 时还需安装桌面版 PowerPoint、Python 3、Pillow 和 LibreOffice。模型可选已登录的 Codex CLI、OpenAI API 或阿里云百炼 API。
+Word 联网配图也需要下方命令配置的 Python/Pillow 环境。使用 PowerPoint 时还需安装桌面版 PowerPoint 和 LibreOffice。模型可选已登录的 Codex CLI、OpenAI API 或阿里云百炼 API。
 
 ```sh
 python3 -m venv .venv

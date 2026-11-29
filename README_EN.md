@@ -46,7 +46,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.61](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.61/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.61)
+[Apple Silicon preview v0.1.0-preview.62](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.62/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.62)
 
 Unzip and open `Office Cursor.app`. Word image search needs Python 3 and Pillow. Use Word mode with desktop Word, or PowerPoint mode with desktop PowerPoint, Python/Pillow and LibreOffice. Configure the model in the app. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
@@ -54,7 +54,7 @@ Use **环境检查… (Environment Check)** in the app or menu to find missing l
 
 ## Build and run
 
-Install Xcode Command Line Tools (Swift 5.9+). For Word only, clone the repository, run `./Scripts/build-app.sh`, then `./Scripts/check-environment.sh word`. For PowerPoint, install desktop PowerPoint, Python 3 and LibreOffice and use the following commands.
+Install Xcode Command Line Tools (Swift 5.9+). For Word text and paragraph formatting only, clone the repository, run `./Scripts/build-app.sh`, then `./Scripts/check-environment.sh word`. For Word image search, set up the Python environment below. For PowerPoint, also install desktop PowerPoint and LibreOffice.
 
 ```sh
 git clone https://github.com/genalyu/office-cursor.git

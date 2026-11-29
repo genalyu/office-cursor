@@ -6,8 +6,8 @@ const copy = {
   heading:'Edit together in Word and PowerPoint.',lead:'Keep working in Word or PowerPoint. Tell AI what to change, review its suggestion, and accept when ready. Then keep collaborating.',
   install:'Download and setup',play:'Play demo',pause:'Pause video',native:'Native-window tour',nativeMeta:'24 sec · Actual screenshots',demo:'Full workflow replay',demoMeta:'74 sec · Five accepted edits',promo:'Project overview',promoMeta:'18 sec · Quick introduction',
   disclosure:'Edited real test screenshots or model previews, not continuous screen recordings. Playback duration is not model response time.',
-  download:'Download this video',next:'Keep your own pace',nextBody:'Give a specific request, or let AI suggest a next step from the current slide. Accept, dismiss or pause — you decide.',guide:'User guide (Chinese)',verification:'Verification and limits',credits:'Sources and capture details',
-  requirements:'Requires macOS 13+, the corresponding Office desktop app and a model connection. Word image search requires Python/Pillow. Full PowerPoint previews also require LibreOffice. The current preview package is not notarized by Apple.',footer:'Your slides. Your final say.'
+  download:'Download this video',next:'Keep your own pace',nextBody:'Give a specific request, or let AI suggest a next step from the current slide. Accept, dismiss or pause — you decide.',guide:'User guide (Chinese)',wordVerification:'Word verification',verification:'PowerPoint verification',credits:'Sources and capture details',
+  requirements:'Requires macOS 13+, the corresponding Office desktop app and a model connection. Word image search requires Python/Pillow. Full PowerPoint previews also require LibreOffice. The current preview package is not notarized by Apple.'
 };
 const clips = {
   'word-image':{file:'word-image',poster:'word-image-poster.jpg',kind:['真实窗口 · 截图剪辑','Real windows · Edited screenshots'],title:['在 Word 段落后插入配图','Find and insert a picture in Word'],description:['模型搜索光伏电站照片。核对图片与来源后采纳，照片会嵌入当前段落之后。','The model searches for a solar farm photo. Review its source and placement, then accept it into the open Word document.']},
