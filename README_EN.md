@@ -2,7 +2,7 @@
 
 Review AI suggestions inside Microsoft Word and PowerPoint on macOS. Press **Tab** to accept. Office Cursor runs quietly in the menu bar and follows the document in the foreground.
 
-[Download for Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.72/office-cursor-macOS-arm64.zip) · [Watch the 13-second tour](https://genalyu.github.io/office-cursor/?lang=en#foreground) · [User guide (Chinese)](docs/USER-GUIDE.zh-CN.md) · [简体中文](README.md)
+[Download for Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.73/office-cursor-macOS-arm64.zip) · [Watch the 13-second tour](https://genalyu.github.io/office-cursor/?lang=en#foreground) · [User guide (Chinese)](docs/USER-GUIDE.zh-CN.md) · [简体中文](README.md)
 
 [![Build 72 showing the original and suggested titles in a lower-left Word preview with a Tab action](docs/media/foreground-72-poster.png)](https://genalyu.github.io/office-cursor/?lang=en#foreground)
 
@@ -60,7 +60,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.72](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.72/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.72)
+[Apple Silicon preview v0.1.0-preview.73](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.73/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.73)
 
 Unzip and open `Office Cursor.app`. To start it in the menu bar at login, enable the login option under General. Pausing automatic prediction applies to both editors and persists across restarts. Open the desktop Word or PowerPoint app for the document you want to edit. Click the menu bar icon to open the workspace or settings. App Configuration contains the model connection and environment check. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 

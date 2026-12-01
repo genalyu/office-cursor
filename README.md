@@ -2,7 +2,7 @@
 
 在 macOS 的 Word 和 PowerPoint 里预览 AI 建议，按 **Tab** 采纳。Office Cursor 静默驻留菜单栏，自动跟随前台文稿。
 
-[下载 Mac 预览版 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.72/office-cursor-macOS-arm64.zip) · [观看 13 秒演示](https://genalyu.github.io/office-cursor/#foreground) · [使用指南](docs/USER-GUIDE.zh-CN.md) · [English](README_EN.md)
+[下载 Mac 预览版 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.73/office-cursor-macOS-arm64.zip) · [观看 13 秒演示](https://genalyu.github.io/office-cursor/#foreground) · [使用指南](docs/USER-GUIDE.zh-CN.md) · [English](README_EN.md)
 
 [![Office Cursor 第 72 版：Word 左下角对照原标题和建议，可直接按 Tab 采纳](docs/media/foreground-72-poster.png)](https://genalyu.github.io/office-cursor/#foreground)
 
@@ -67,7 +67,7 @@
 
 ### 下载预览版
 
-[下载 v0.1.0-preview.72 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.72/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.72)
+[下载 v0.1.0-preview.73 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.73/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.73)
 
 解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint。两种模式共用应用内的模型连接。在主窗口打开「应用配置 → 环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
 
