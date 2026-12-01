@@ -229,6 +229,7 @@ enum StagedPreview {
         trace("panel shown; shortcut " + (shortcutLabel ?? "none"))
         let workspaceEvents = NSWorkspace.shared.notificationCenter
         var hidden = false
+        var visibleSince = ProcessInfo.processInfo.systemUptime
         var focusGeneration = 0
         func suspendPreview(_ reason: String) {
             guard submission.canAccept, !hidden else { return }
@@ -308,6 +309,7 @@ enum StagedPreview {
                     if hidden {
                         guard NSEvent.pressedMouseButtons == 0 else { return }
                         hidden = false
+                        visibleSince = ProcessInfo.processInfo.systemUptime
                         if direct {
                             shortcutLabel = shortcut.registerPreferred(useTab: AcceptShortcut.allowsTab(editingText: baseline.editingText))
                             controls.updateShortcut(shortcutLabel)
@@ -317,6 +319,8 @@ enum StagedPreview {
                         print("PPT_CURSOR_PHASE=待采纳")
                         fflush(stdout)
                         trace("resumed after baseline verification")
+                    } else if controlDirectory != nil && ProcessInfo.processInfo.systemUptime - visibleSince >= 15 {
+                        actions.dismiss()
                     }
                 }
             }

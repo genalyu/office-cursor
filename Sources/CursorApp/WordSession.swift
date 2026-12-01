@@ -204,7 +204,7 @@ final class WordSession {
             return
         }
         active = false
-        if error is WordDocumentChanged {
+        if error is WordDocumentChanged || (error as? Failure) == .openDocument {
             notify(.documentChanged(error.localizedDescription))
         } else {
             notify(.phase(.failed, error.localizedDescription))

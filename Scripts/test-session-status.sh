@@ -4,8 +4,10 @@ cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cat > "$tmp/main.swift" <<'SWIFT'
-import Foundation
+import AppKit
+precondition(Set(SessionPhase.allCases.map(\.symbol)).count == SessionPhase.allCases.count)
 for phase in SessionPhase.allCases {
+    precondition(NSImage(systemSymbolName: phase.symbol, accessibilityDescription: nil) != nil, phase.symbol)
     precondition(SessionPhase(event: phase.rawValue) == phase)
 }
 precondition(SessionPhase(event: "提供预览") == .preview)

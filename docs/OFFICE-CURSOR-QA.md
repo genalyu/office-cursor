@@ -2,6 +2,12 @@
 
 This record traces the combined Office Cursor application from its first native Word adapter through the published previews. Each section identifies the version or component tested.
 
+## Foreground Office workflow (build 72)
+
+On a Mac with desktop Word and PowerPoint, `Scripts/test-office-follow.sh` opened disposable copies of the public DOCX and PPTX examples with a local model fixture. The controller produced a Word preview, invoked the slide predictor when PowerPoint came forward, then produced a new Word preview after the slide worker stopped. Switching to Finder returned the controller to standby. The setup window stayed hidden through these transitions and a Launch Services reopen. Invoking its menu action displayed the window.
+
+`Scripts/test-word-inline.sh` also exercised an unattended Word preview, its replacement, the registered Tab handler, one native write and shortcut release. The status test resolves every phase symbol with AppKit and checks uniqueness. The activity test checks empty, daily, 7-day, 30-day and lifetime totals against local events. These checks used no provider credentials. See the [menu panel](media/source/menu-usage.png) and [General settings](media/source/workspace-general.png) for native window captures.
+
 ## Shared foundation and Word native adapter — 2026-11-29
 
 The existing Swift API predictor now delegates provider transport to `StructuredModelClient`. PPT context/schema/output validation remain in the PPT adapter. A Word adapter supplies bounded paragraph context, its own schema and strict target/before-text validation. Local document paths and the full Word body are excluded from model context. The shared `OfficeHost` / `OfficeDocument` types distinguish local PPTX and DOCX identities.

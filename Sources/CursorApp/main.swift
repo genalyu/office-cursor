@@ -1,18 +1,30 @@
 import AppKit
+import SwiftUI
 import UniformTypeIdentifiers
 import CursorCore
 import MacIntegration
 
 final class Controller: NSObject, NSApplicationDelegate {
+    private let codexExecutable: URL?
+    init(codexExecutable: URL? = CodexInstallation.executable()) {
+        self.codexExecutable = codexExecutable
+        super.init()
+    }
+
+    private let commandMenu = NSMenu()
+    private let activity = EditingActivity()
+    private let overview = PopoverState()
+    private let sessionPopover = NSPopover()
+    private var detailText = ""
     private let startup = StartupPreferences()
-    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+    private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let status = NSMenuItem(title: "打开要编辑的 PowerPoint 文稿", action: nil, keyEquivalent: "")
     private let toggle = NSMenuItem(title: "开始预测", action: #selector(toggleMonitoring), keyEquivalent: "")
     private lazy var setup = SetupWindow(owner: self, includePageChanged: #selector(refreshNativeSettings), chooseImages: #selector(chooseImages), modelSettings: #selector(chooseModel), toggleTab: #selector(toggleTab), prefersTab: useTab, toggleSession: #selector(toggleMonitoring), retry: #selector(retryPrediction), returnToEditor: #selector(returnToPowerPoint), accept: #selector(accept), dismiss: #selector(dismiss), submitInstruction: #selector(submitInstruction), environmentCheck: #selector(openEnvironment))
     private lazy var environmentWindow = EnvironmentWindow(modelState: { [weak self] in
         if self?.api != nil { return .unlockedAPI }
         if ModelSettings.hasSavedConnection { return .savedAPI }
-        return CodexInstallation.executable() != nil ? .cli : .missing
+        return self?.codexExecutable != nil ? .cli : .missing
     }, configureModel: { [weak self] in self?.chooseModel() })
     @objc private func openEnvironment() { environmentWindow.show(for: host) }
     private var host: OfficeHost = .powerPoint
@@ -31,6 +43,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             self.setPhase(phase)
             self.message(detail)
         case .preview(_, let paragraph, let edit, let summary, let picture):
+            self.recordActivity(.word, accepted: false)
             self.setPhase(.preview)
             self.message("在 Word 左下角核对建议，或在此采纳。")
             let content = self.setup.showWordPreview(edit, paragraph: paragraph, summary: summary, picture: picture)
@@ -40,70 +53,84 @@ final class Controller: NSObject, NSApplicationDelegate {
             self.wordDocument = nil
             self.setPhase(.document)
             self.message(detail)
+            self.scheduleForegroundCheck(after: 1)
         case .accepted(let instruction):
-            UserDefaults.standard.set(true, forKey: "hasUsedWord")
+            self.recordActivity(.word, accepted: true)
             self.setup.clearInstruction(ifMatching: instruction)
         case .finishedWrite:
             if self.terminationPending { NSApp.reply(toApplicationShouldTerminate: true) }
+            else { self.scheduleForegroundCheck() }
         }
         self.updateSessionControls()
     }
 
-    @objc private func selectHost() {
-        let target: OfficeHost = setup.hostPicker.selectedSegment == 1 ? .word : .powerPoint
-        guard target != host else { return }
-        guard !applying, !wordSession.writing, !stoppingNativeSession, phase != .apply, !connectingModel, modelLookup == nil else {
-            setup.hostPicker.selectedSegment = host == .word ? 1 : 0
-            message("请等当前操作完成后再切换")
-            return
-        }
-        if host == .word { wordSession.stop() }
-        if monitoring { monitoring = false; invalidate() }
-        locationRequest = nil
-        if nativeProcess != nil {
-            stopNativeSession()
-            afterNativeStop = { [weak self] in self?.showHost(target) }
-        } else {
+    private var foregroundEditor: OfficeHost? {
+        OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
+    }
+    private var observedEditor: OfficeHost?
+    private var foregroundCheck: DispatchWorkItem?
+    private var badgePhase: Phase?
+
+    private func scheduleForegroundCheck(after delay: TimeInterval = 0.18) {
+        foregroundCheck?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.followForeground() }
+        foregroundCheck = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func followForeground() {
+        guard !terminationPending, !connectingModel, modelLookup == nil else { return }
+        // Settings and explicit requests keep the document the user was just editing.
+        let frontApp = NSWorkspace.shared.frontmostApplication
+        if let identifier = Bundle.main.bundleIdentifier, frontApp?.bundleIdentifier == identifier { return }
+        let editor = OfficeHost(bundleIdentifier: frontApp?.bundleIdentifier)
+        observedEditor = editor
+        setup.displayHost(editor?.displayName ?? "等待 Office")
+        if host != editor || !startup.followsOffice {
+            wordBinding = nil
             documentLookup = nil
             awaitingDocument = false
-            showHost(target)
+            if wordSession.active {
+                wordSession.stop()
+                if wordSession.writing { return }
+            }
+            if monitoring { monitoring = false; invalidate() }
+            if nativeProcess != nil {
+                if !stoppingNativeSession { stopNativeSession() }
+                afterNativeStop = { [weak self] in self?.followForeground() }
+                return
+            }
+            if host != editor {
+                wordDocument = nil
+                imageImport?.cancel()
+                imageImport = nil
+                images.removeAll()
+            }
         }
-    }
-
-    private func showHost(_ target: OfficeHost, userSelected: Bool = true) {
-        host = target
-        wordBinding = nil
-        setup.setWordMode(target == .word)
-        if needsModelUnlock {
-            setPhase(.locked)
-            updateSessionControls()
+        if let editor, host != editor {
+            host = editor
+            setup.setWordMode(editor == .word)
+        }
+        guard !stoppingNativeSession else { return }
+        defer { updateSessionControls() }
+        guard startup.followsOffice else { setPhase(.paused); return }
+        guard let editor else { setPhase(.standby); return }
+        if needsModelUnlock { setPhase(.locked); return }
+        guard api != nil || codexExecutable != nil else {
+            setPhase(.environment)
+            message("请从设置配置模型连接。")
             return
         }
-        if target == .word {
-            setPhase(wordDocument == nil ? .document : .ready)
-            message(wordDocument == nil ? "点击「选择当前文稿」以开始 Word 编辑。" : "请核对已选择的 Word 文稿，然后生成建议。")
-            if userSelected { bindWordDocument() } else { prepareVisibleWordDocument() }
-        } else {
-            setPhase(awaitingDocument ? .document : .paused)
-            message(awaitingDocument ? "等待 PowerPoint 前台文稿。" : "打开本地 PPTX 后开始预测。")
+        switch editor {
+        case .word:
+            guard !wordSession.active, !wordSession.writing, wordBinding == nil else { return }
+            bindWordDocument(startOnSelection: true)
+        case .powerPoint:
+            guard nativeProcess == nil, !monitoring, documentLookup == nil else { return }
+            followsActiveDocument = true
+            awaitingDocument = true
+            checkForDocument()
         }
-        updateSessionControls()
-    }
-
-    private func followIdleEditor(_ editor: OfficeHost?) {
-        let identifyingWord = wordBinding != nil || (host == .word && wordDocument == nil && phase == .readFailed)
-        guard let editor, editor != host, [.paused, .document, .ready, .locked].contains(phase) || identifyingWord,
-              nativeProcess == nil, !wordSession.active, !monitoring, !applying,
-              locationRequest == nil, documentLookup == nil, !connectingModel, modelLookup == nil,
-              !terminationPending, setup.requestedInstruction.isEmpty, imageImport == nil, images.isEmpty else { return }
-        // Keep an established Word target until the user chooses another document.
-        showHost(editor, userSelected: false)
-    }
-
-    private func prepareVisibleWordDocument() {
-        guard host == .word, setup.isVisible, wordDocument == nil, setup.requestedInstruction.isEmpty,
-              !wordSession.active, [.document, .paused, .ready].contains(phase) else { return }
-        bindWordDocument()
     }
 
     private func bindWordDocument(startOnSelection: Bool = false) {
@@ -126,44 +153,16 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.wordDocument = url
                     self.setPhase(.ready)
                     self.message("请核对文稿名称，选择正文段落后生成建议。")
-                    if startOnSelection { self.generateWord("") }
+                    if startOnSelection, self.foregroundEditor == .word, self.startup.followsOffice { self.generateWord("") }
                 case .success(nil):
                     self.setPhase(.document)
-                    self.message("在 Word 打开 DOCX 后，点击「选择当前文稿」。")
+                    self.message("等待前台 Word 打开本地 DOCX。")
+                    if self.foregroundEditor == .word && self.startup.followsOffice { self.scheduleForegroundCheck(after: 2) }
                 case .failure(let error):
                     self.setPhase(.readFailed)
                     self.message(error.localizedDescription)
                 }
                 self.updateSessionControls()
-            }
-        }
-    }
-
-    @objc private func selectWordDocument() {
-        if host == .word { bindWordDocument() }
-    }
-
-    private func resumeInlineWordIfNeeded() {
-        guard host == .word, !wordSession.active, wordBinding == nil, !needsModelUnlock,
-              !connectingModel, modelLookup == nil, !terminationPending,
-              setup.requestedInstruction.isEmpty, [.paused, .document, .ready].contains(phase),
-              let path = UserDefaults.standard.string(forKey: "inlineWordDocument"),
-              NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == "com.microsoft.word" else { return }
-        let token = UUID()
-        wordBinding = token
-        DispatchQueue.global(qos: .userInitiated).async {
-            let url = try? WordBridge.currentDocumentURL()
-            DispatchQueue.main.async {
-                guard self.wordBinding == token else { return }
-                self.wordBinding = nil
-                self.updateSessionControls()
-                guard self.host == .word, !self.wordSession.active, !self.terminationPending,
-                      self.setup.requestedInstruction.isEmpty, let url,
-                      UserDefaults.standard.string(forKey: "inlineWordDocument") == path,
-                      url.resolvingSymlinksInPath().path == path,
-                      NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == "com.microsoft.word" else { return }
-                self.wordDocument = url
-                self.generateWord("")
             }
         }
     }
@@ -175,10 +174,9 @@ final class Controller: NSObject, NSApplicationDelegate {
         awaitingDocument = false
         let predictor: WordAPIPredictor
         if let api { predictor = WordAPIPredictor(settings: api) }
-        else if !ModelSettings.hasSavedConnection, let cli = CodexInstallation.executable() {
+        else if !ModelSettings.hasSavedConnection, let cli = codexExecutable {
             predictor = WordAPIPredictor(executable: cli)
         } else { setPhase(.error); message("请在模型连接中配置或解锁现有连接。"); return }
-        UserDefaults.standard.set(wordDocument.resolvingSymlinksInPath().path, forKey: "inlineWordDocument")
         wordSession.start(predictor, document: wordDocument, instruction: instruction)
     }
 
@@ -209,7 +207,6 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var history = EditHistory()
     private var monitoring = false
     private var reading = false
-    private var locationRequest: UUID?
     private var inference: PredictionRun?
     private var applying = false
     private var inFlightContext: EditContext?
@@ -228,12 +225,11 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var dragMonitor: Any?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        setup.wordDocumentButton.target = self
-        setup.wordDocumentButton.action = #selector(selectWordDocument)
-        setup.hostPicker.target = self
-        setup.hostPicker.action = #selector(selectHost)
+        WorkspaceTheme.apply(WorkspaceTheme.selection)
         let mainMenu = NSMenu()
         let applicationMenu = NSMenu(title: "Office Cursor")
+        applicationMenu.addItem(withTitle: "打开快速面板", action: #selector(openQuickPanel), keyEquivalent: "").target = self
+        applicationMenu.addItem(.separator())
         applicationMenu.addItem(withTitle: "退出 Office Cursor", action: #selector(quit), keyEquivalent: "q").target = self
         mainMenu.addItem(withTitle: "Office Cursor", action: nil, keyEquivalent: "").submenu = applicationMenu
         let editMenu = NSMenu(title: "编辑")
@@ -244,14 +240,13 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         mainMenu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = editMenu
         NSApp.mainMenu = mainMenu
-        item.button?.image = NSImage(systemSymbolName: "rectangle.on.rectangle.angled", accessibilityDescription: "Office Cursor")
         item.button?.toolTip = "Office Cursor"
-        let menu = NSMenu()
+        let menu = commandMenu
         menu.addItem(status)
         menu.addItem(.separator())
         for (title, action) in [("采纳当前建议", #selector(accept)),
                                 ("忽略当前建议", #selector(dismiss)), ("选择本次编辑的图片素材…", #selector(chooseImages)),
-                                ("清空图片素材", #selector(clearImages)), ("为其他文稿启动预测…", #selector(chooseNativeDocument)), ("模型连接…", #selector(chooseModel)), ("环境检查…", #selector(openEnvironment)), ("退出 Office Cursor", #selector(quit))] {
+                                ("清空图片素材", #selector(clearImages)), ("模型连接…", #selector(chooseModel)), ("环境检查…", #selector(openEnvironment)), ("退出 Office Cursor", #selector(quit))] {
             let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
             entry.target = self
         }
@@ -263,43 +258,22 @@ final class Controller: NSObject, NSApplicationDelegate {
         tabOption.state = useTab ? .on : .off
         toggle.target = self
         menu.insertItem(toggle, at: 3)
-        let settings = menu.insertItem(withTitle: "打开控制窗口…", action: #selector(openSetup), keyEquivalent: "", at: 1)
+        let settings = menu.insertItem(withTitle: "打开主窗口…", action: #selector(openSetup), keyEquivalent: "", at: 1)
         settings.target = self
-        item.menu = menu
-        let initialEditor = OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
-        setPhase(.read)
-        if startup.needsWelcome(hasSavedConnection: ModelSettings.hasSavedConnection) {
-            openSetup()
-        }
-        restoreModelConnection(initialEditor: initialEditor)
+        item.button?.target = self
+        item.button?.action = #selector(openStatusItem(_:))
+        item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        sessionPopover.behavior = .transient
+        setPhase(.startup)
+        restoreModelConnection()
         updateTimer()
         observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
                                                                      object: nil, queue: .main) { [weak self] _ in
             guard let self else { return }
-            let editor = OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
-            self.followIdleEditor(editor)
-            if self.host == .word {
-                self.wordInline.focusChanged()
-                self.resumeInlineWordIfNeeded()
-            }
             if let directory = self.nativeDirectory { self.updateWorkerFocus(in: directory) }
+            if self.host == .word { self.wordInline.focusChanged() }
+            self.scheduleForegroundCheck()
             self.updateTimer()
-            if self.frontmost {
-                if self.awaitingDocument { self.checkForDocument() }
-                self.poll()
-                return
-            }
-            guard self.monitoring, !self.connectingModel else { return }
-            // An already submitted prediction uses an immutable snapshot. Its result
-            // stays hidden until a foreground capture confirms that snapshot again.
-            if self.inference != nil, self.inFlightContext != nil, self.pending == nil { return }
-            let ready = self.pending ?? self.hiddenSuggestion
-            let interrupted = self.waiting ?? self.inFlightContext
-            let failed = self.failedContext
-            self.invalidate()
-            self.failedContext = failed
-            self.hiddenSuggestion = ready
-            self.waiting = interrupted
         }
         terminationObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification,
                                                                                 object: nil, queue: .main) { [weak self] event in
@@ -309,83 +283,73 @@ final class Controller: NSObject, NSApplicationDelegate {
                 self.wordBinding = nil
                 self.wordDocument = nil
             }
-            if self.host == editor { self.editorDidQuit(editor) }
+            self.scheduleForegroundCheck()
         }
     }
 
-    private func editorDidQuit(_ editor: OfficeHost) {
-        guard !terminationPending, !stoppingNativeSession else { return }
-        if needsModelUnlock {
-            followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
-            updateSessionControls()
-            return
-        }
-        if editor == .word {
-            wordSession.stop()
-            if wordSession.writing { return }
-            setPhase(.document)
-            message("在 Word 打开 DOCX 后，点击「选择当前文稿」。")
-        } else if nativeProcess != nil {
-            stopNativeSession()
-            afterNativeStop = { [weak self] in
-                guard let self else { return }
-                self.awaitingDocument = true
-                self.setPhase(.document)
-                self.followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
-                self.updateSessionControls()
-                self.checkForDocument()
-            }
-            return
-        } else if awaitingDocument {
-            documentLookup = nil
-            setPhase(.document)
-        }
-        followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
-        updateSessionControls()
+    @objc private func openQuickPanel() {
+        if let button = item.button { openStatusItem(button) }
     }
 
-    private func restoreModelConnection(initialEditor: OfficeHost?) {
+    @objc private func openStatusItem(_ button: NSStatusBarButton) {
+        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
+            sessionPopover.performClose(nil)
+            commandMenu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button)
+            return
+        }
+        if sessionPopover.isShown { sessionPopover.performClose(nil); return }
+        updateOverview()
+        overview.days = activity.days
+        let view = SessionPopover(state: overview) { [weak self] action in self?.performPopover(action) }
+        let controller = NSHostingController(rootView: view)
+        sessionPopover.contentViewController = controller
+        sessionPopover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+    }
+
+    private func performPopover(_ action: PopoverAction) {
+        sessionPopover.performClose(nil)
+        switch action {
+        case .session:
+            toggleMonitoring()
+        case .general, .workspace:
+            openSetup()
+            setup.showPage(action == .general ? .general : .editor)
+        case .quit: quit()
+        }
+    }
+
+    private func recordActivity(_ host: OfficeHost, accepted: Bool) {
+        activity.record(host, accepted: accepted)
+        if sessionPopover.isShown { overview.days = activity.days }
+    }
+
+    private var modelLabel: String {
+        api?.model ?? (ModelSettings.hasSavedConnection ? UserDefaults.standard.string(forKey: "modelName") ?? "API" : "Codex CLI")
+    }
+
+    private func updateOverview() {
+        let document = observedEditor == host ? (host == .word ? wordDocument : nativeDocument) : nil
+        let value = SessionOverview(editor: observedEditor?.displayName ?? "待命", model: modelLabel,
+                                    document: document?.lastPathComponent ?? "",
+                                    phase: phase.title(elapsed: Date().timeIntervalSince(phaseStarted)),
+                                    detail: detailText, primary: toggle.title, enabled: toggle.isEnabled)
+        if overview.overview != value { overview.overview = value }
+    }
+
+    private func restoreModelConnection() {
         let request = UUID()
         modelLookup = request
-        message("正在读取已保存的模型连接…")
         DispatchQueue.global(qos: .userInitiated).async {
             let restored = ModelSettings.restore()
             DispatchQueue.main.async {
                 guard self.modelLookup == request else { return }
                 self.modelLookup = nil
                 self.api = restored
+                self.setPhase(self.needsModelUnlock ? .locked : .standby)
                 self.updateSessionControls()
-                let front = NSWorkspace.shared.frontmostApplication
-                let editor = front?.processIdentifier == ProcessInfo.processInfo.processIdentifier
-                    ? initialEditor : OfficeHost(bundleIdentifier: front?.bundleIdentifier)
-                if self.needsModelUnlock {
-                    self.setPhase(.locked)
-                    self.followIdleEditor(editor)
-                } else if CommandLine.arguments.contains("--start-editing") {
-                    self.startEditing()
-                } else {
-                    self.awaitingDocument = self.startup.resumesPowerPoint
-                    self.setPhase(self.awaitingDocument ? .document : .paused)
-                    self.followIdleEditor(editor)
-                    self.resumeInlineWordIfNeeded()
-                    if self.host == .powerPoint {
-                        self.message(self.awaitingDocument ? "等待 PowerPoint 前台文稿。" : "在 PowerPoint 打开本地 PPTX 后开始预测。")
-                        self.checkForDocument()
-                    }
-                    self.updateSessionControls()
-                }
+                self.followForeground()
             }
         }
-    }
-
-    private func awaitCurrentDocument() {
-        guard !awaitingDocument else { return }
-        followsActiveDocument = true
-        startup.resumesPowerPoint = true
-        awaitingDocument = true
-        setPhase(.document)
-        updateSessionControls()
-        checkForDocument(userRequested: true)
     }
 
     private func checkForDocument(userRequested: Bool = false) {
@@ -422,7 +386,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 self.documentLookup = nil
                 guard self.frontmost || (userRequested && NSApp.isActive) else {
                     self.setPhase(.document)
-                    self.followIdleEditor(OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier))
+                    self.scheduleForegroundCheck()
                     return
                 }
                 switch result {
@@ -440,20 +404,6 @@ final class Controller: NSObject, NSApplicationDelegate {
                 }
             }
         }
-    }
-
-    @objc private func chooseNativeDocument() {
-        guard !needsModelUnlock else { openSetup(); return }
-        guard host == .powerPoint else { bindWordDocument(); return }
-        guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
-        documentLookup = nil
-        guard nativeProcess == nil else { message("请先停止当前开放式预测"); return }
-        let chooser = NSOpenPanel()
-        chooser.allowedContentTypes = [UTType(filenameExtension: "pptx")!]
-        chooser.message = "选择已在 PowerPoint 打开的文稿。本次开放式预测使用 " + (api?.model ?? "Codex CLI") + "。"
-        guard chooser.runModal() == .OK, let document = chooser.url else { return }
-        followsActiveDocument = false
-        startNativeSession(document)
     }
 
     private func updateWorkerFocus(in directory: URL) {
@@ -507,7 +457,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 }
                 instructionFile = file
             }
-            let process = NativeSessionLauncher.process(script: script, document: document, codex: CodexInstallation.executable(), references: references, includePage: setup.includePage.state == .on, instructionFile: instructionFile)
+            let process = NativeSessionLauncher.process(script: script, document: document, codex: codexExecutable, references: references, includePage: setup.includePage.state == .on, instructionFile: instructionFile)
             if let api {
                 let settings = try JSONEncoder().encode(api)
                 guard settings.count <= 4096 else { message("模型名称或密钥过长"); try? FileManager.default.removeItem(at: session); return }
@@ -524,11 +474,10 @@ final class Controller: NSObject, NSApplicationDelegate {
             process.standardError = output
             updateWorkerFocus(in: session)
             try process.run()
-            if monitoring || locationRequest != nil { toggleMonitoring() }
+            if monitoring { monitoring = false; invalidate() }
             nativeDocument = document
             nativeProcess = process
             nativeDirectory = session
-            startup.startedPowerPoint(followingEditor: followsActiveDocument)
             updateSessionControls()
             DispatchQueue.global(qos: .utility).async {
                 var pending = Data()
@@ -540,8 +489,12 @@ final class Controller: NSObject, NSApplicationDelegate {
                     let status = lastLine
                     DispatchQueue.main.async {
                         guard self.nativeProcess === process else { return }
-                        if status.hasPrefix("已采纳，"), let instruction {
-                            self.setup.clearInstruction(ifMatching: instruction.text)
+                        if status == "PPT_CURSOR_ACCEPTED" {
+                            self.recordActivity(.powerPoint, accepted: true)
+                            return
+                        }
+                        if status.hasPrefix("已采纳，") {
+                            if let instruction { self.setup.clearInstruction(ifMatching: instruction.text) }
                         }
                         guard !self.stoppingNativeSession else { return }
                         if status.hasPrefix("PPT_CURSOR_PREVIEW=") {
@@ -552,6 +505,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                             let diagram = FileManager.default.fileExists(atPath: directory.appendingPathComponent("geometry-preview").path)
                             let infoData = try? Data(contentsOf: directory.appendingPathComponent("preview-info.json"))
                             let info = infoData.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Bool] }
+                            self.recordActivity(.powerPoint, accepted: false)
                             self.hasNativePreview = true
                             self.setup.showPreview(image: image, summary: (diagram ? "位置/尺寸示意 · " : "") + summary,
                                                    direct: info?["direct"] ?? false, source: self.previewSource(in: directory))
@@ -563,7 +517,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                             return
                         }
                         if !status.hasPrefix("preview: ") { self.message(status) }
-                        if status.contains("无法自动定位画布") { self.openSetup() }
+
                     }
                 }
                 let reader = output.fileHandleForReading
@@ -605,7 +559,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.message(finalStatus)
                 }
             }
-            returnToPowerPoint()
+            if instruction != nil && NSApp.isActive { returnToPowerPoint() }
             message("正在为“" + document.lastPathComponent + "”启动开放式预测…")
         } catch {
             try? FileManager.default.removeItem(at: session)
@@ -649,14 +603,14 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func updateSessionControls() {
-        let active = host == .word ? wordSession.active : nativeProcess != nil || awaitingDocument || documentLookup != nil || monitoring
+        defer { if sessionPopover.isShown { updateOverview() } }
+        let active = startup.followsOffice
         let locked = needsModelUnlock
-        toggle.title = locked ? "解锁模型连接" : (active ? "暂停预测" : "开始预测")
-        setup.setRunning(active, canRetry: host == .word || nativeProcess != nil || failedContext != nil, model: api?.model ?? (ModelSettings.hasSavedConnection ? UserDefaults.standard.string(forKey: "modelName") ?? "API" : "Codex CLI"), document: host == .word ? wordDocument?.lastPathComponent : nativeDocument?.lastPathComponent, needsUnlock: locked)
-        setup.wordDocumentButton.isEnabled = wordBinding == nil && !connectingModel && !wordSession.writing
+        toggle.title = locked ? "解锁模型连接" : (active ? "暂停自动预测" : "恢复自动预测")
+        setup.setRunning(followsOffice: active, sessionActive: wordSession.active || nativeProcess != nil || monitoring, canRetry: (host == .word && wordDocument != nil) || nativeProcess != nil || failedContext != nil, model: modelLabel, document: host == .word ? wordDocument?.lastPathComponent : nativeDocument?.lastPathComponent, needsUnlock: locked)
         setup.setConnecting(connectingModel)
         setup.setStopping(stoppingNativeSession)
-        toggle.isEnabled = !stoppingNativeSession && !connectingModel && modelLookup == nil && wordBinding == nil
+        toggle.isEnabled = !stoppingNativeSession && !connectingModel && modelLookup == nil
         retryItem.isEnabled = !stoppingNativeSession
         retryItem.isHidden = nativeProcess == nil && failedContext == nil
         retryItem.title = nativeProcess != nil ? "重新预测当前页" : "重试上次预测"
@@ -727,18 +681,15 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSetup() {
-        startup.openedControls()
         updateSessionControls()
         let prefix = phase.rawValue + " · "
         setup.update(status.title.hasPrefix(prefix) ? String(status.title.dropFirst(prefix.count)) : phase.explanation)
         NSApp.activate(ignoringOtherApps: true)
         setup.makeKeyAndOrderFront(nil)
-        prepareVisibleWordDocument()
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        openSetup()
-        return true
+        return false
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -758,7 +709,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == "com.microsoft.powerpoint"
     }
     private typealias Phase = SessionPhase
-    private var phase: Phase = .paused
+    private(set) var phase: SessionPhase = .paused
     private var phaseStarted = Date()
 
     private func previewSource(in directory: URL) -> URL? {
@@ -768,9 +719,18 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func refreshStatusTitle() {
-        item.button?.title = phase.title(elapsed: Date().timeIntervalSince(phaseStarted))
-        item.button?.imagePosition = .imageLeading
+        if badgePhase != phase {
+            let image = NSImage(systemSymbolName: phase.symbol, accessibilityDescription: phase.rawValue)
+                ?? NSImage(systemSymbolName: "circle", accessibilityDescription: phase.rawValue)
+            image?.isTemplate = true
+            item.button?.image = image
+            item.button?.title = ""
+            item.button?.imagePosition = .imageOnly
+            item.button?.setAccessibilityLabel("Office Cursor · " + phase.rawValue)
+            badgePhase = phase
+        }
         setup.updatePhase(phase.title(elapsed: Date().timeIntervalSince(phaseStarted)))
+        if sessionPopover.isShown { updateOverview() }
     }
 
     private func setPhase(_ next: Phase) {
@@ -795,11 +755,15 @@ final class Controller: NSObject, NSApplicationDelegate {
         }
         refreshStatusTitle()
         status.title = next.rawValue
+        detailText = next.explanation
         setup.update(next.explanation)
+        if sessionPopover.isShown { updateOverview() }
         item.button?.toolTip = next.rawValue
     }
 
     private func message(_ value: String) {
+        detailText = value
+        if sessionPopover.isShown { updateOverview() }
         status.title = phase.rawValue + " · " + value
         item.button?.toolTip = status.title
         setup.update(value)
@@ -860,38 +824,22 @@ final class Controller: NSObject, NSApplicationDelegate {
             connect(request)
             return
         }
-        if host == .word {
-            if wordSession.active {
-                UserDefaults.standard.removeObject(forKey: "inlineWordDocument")
-                wordSession.stop()
-            } else if NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == "com.microsoft.word" {
-                bindWordDocument(startOnSelection: true)
-            } else { generateWord(setup.requestedInstruction) }
-            return
+        guard !connectingModel, modelLookup == nil else { return }
+        startup.followsOffice.toggle()
+        if !startup.followsOffice {
+            foregroundCheck?.cancel()
+            wordBinding = nil
+            documentLookup = nil
+            awaitingDocument = false
+            wordSession.stop()
+            if monitoring { monitoring = false; invalidate() }
+            if nativeProcess != nil { stopNativeSession() }
+            else if !wordSession.writing { setPhase(.paused) }
+        } else {
+            setPhase(.standby)
+            followForeground()
         }
-        guard !connectingModel else { message("请先处理系统钥匙串授权弹窗"); return }
-        guard modelLookup == nil else { message("正在读取模型连接，请稍候"); return }
-        if nativeProcess != nil || awaitingDocument || documentLookup != nil {
-            startup.resumesPowerPoint = false
-            stopNativeSession()
-            return
-        }
-        if !monitoring && locationRequest == nil { awaitCurrentDocument(); return }
-        if locationRequest != nil {
-            locationRequest = nil
-            monitoring = false
-            invalidate()
-            history.reset()
-            toggle.title = "开始预测"
-            message("已暂停")
-            return
-        }
-        if !monitoring && frame == nil { startEditing(); return }
-        monitoring.toggle()
-        invalidate()
-        history.reset()
-        toggle.title = monitoring ? "暂停预测" : "开始预测"
-        message(monitoring ? "正在读取当前页" : "已暂停")
+        updateSessionControls()
     }
 
     @objc private func retryPrediction() {
@@ -922,9 +870,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         wordBinding = nil
         if host == .word { wordSession.stop() }
         modelLookup = nil
-        let document = nativeDocument
         if nativeProcess != nil || awaitingDocument || documentLookup != nil { stopNativeSession() }
-        let interrupted = waiting ?? inFlightContext ?? failedContext
+        monitoring = false
         invalidate()
         connectingModel = true
         setPhase(.authorizing)
@@ -941,13 +888,12 @@ final class Controller: NSObject, NSApplicationDelegate {
                 case .cli: self.api = nil
                 case .api(let settings): self.api = settings
                 }
-                self.waiting = interrupted
-                self.setPhase(.paused)
+                self.setPhase(self.startup.followsOffice ? .standby : .paused)
                 self.message("已选择 " + (self.api?.model ?? "Codex CLI"))
-                if let document { self.startNativeSession(document) }
-                else if self.monitoring, interrupted != nil { self.poll() }
+                if self.stoppingNativeSession { self.afterNativeStop = { [weak self] in self?.followForeground() } }
             }
             self.updateSessionControls()
+            self.scheduleForegroundCheck()
         }
     }
 
@@ -995,76 +941,6 @@ final class Controller: NSObject, NSApplicationDelegate {
             case .failure(let error): message(error.localizedDescription)
             }
             poll()
-        }
-    }
-
-    @objc private func startEditing() {
-        awaitingDocument = false
-        documentLookup = nil
-        if nativeProcess != nil {
-            stopNativeSession()
-            afterNativeStop = { [weak self] in self?.startEditing() }
-            return
-        }
-        guard locationRequest == nil else { return }
-        guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
-            openSetup()
-            message("自动定位需要屏幕录制权限。请在系统设置中允许 Office Cursor，然后重新打开应用。")
-            return
-        }
-
-        guard let ppt = NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.Powerpoint").first else {
-            message("请打开 PowerPoint 和要编辑的演示文稿，然后点击「定位画布并开始」。")
-            openSetup()
-            return
-        }
-        guard let window = PowerPointWindow.front(of: ppt) else {
-            message("请显示 PowerPoint 的编辑窗口，然后点击「定位画布并开始」。")
-            openSetup()
-            return
-        }
-        let request = UUID()
-        locationRequest = request
-        toggle.title = "暂停预测"
-        message("正在读取页面尺寸。若系统询问，请允许控制 PowerPoint。")
-        ppt.activate(options: [])
-        DispatchQueue.global(qos: .userInitiated).async {
-            let capture = Result { try PowerPointBridge.capture() }
-            DispatchQueue.main.async {
-                guard self.locationRequest == request else { return }
-                self.locationRequest = nil
-                self.toggle.title = self.monitoring ? "暂停预测" : "开始预测"
-                let slide: SlideSnapshot
-                switch capture {
-                case .success(let current?):
-                    slide = current
-                case .success(nil):
-                    self.message("请先在 PowerPoint 编辑窗口打开一页幻灯片，再开始预测。")
-                    self.openSetup()
-                    return
-                case .failure(let error):
-                    self.message(error.localizedDescription)
-                    self.openSetup()
-                    return
-                }
-                self.setup.orderOut(nil)
-                guard CGPreflightScreenCaptureAccess(), let current = PowerPointWindow.front(of: ppt),
-                      current.id == window.id, slide.height > 0,
-                      let page = PageLocator.locate(in: current, aspect: slide.width / slide.height) else {
-                    self.openSetup()
-                    self.message("无法自动定位画布。请在 PowerPoint 普通视图中完整显示当前页，然后重新定位。")
-                    return
-                }
-                self.invalidate()
-                self.frame = page
-                self.calibratedWindow = current
-                self.history.reset()
-                _ = self.history.observe(slide)
-                self.monitoring = true
-                self.toggle.title = "暂停预测"
-                ppt.activate(options: [])
-                self.message("已定位画布，正在读取当前页")
-            }
         }
     }
 
@@ -1231,7 +1107,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 if let connection {
                     return try APIPredictor(settings: connection).predict(context, images: references, currentPage: page, run: run)
                 }
-                guard let executable = CodexInstallation.executable() else {
+                guard let executable = self.codexExecutable else {
                     throw NSError(domain: "OfficeCursor", code: 1, userInfo: [NSLocalizedDescriptionKey: "请安装并登录 Codex CLI"])
                 }
                 return try Predictor(executable: executable).predict(context, images: references, currentPage: page, run: run)
@@ -1247,6 +1123,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                     // PowerPoint may have changed during inference, between two polling ticks.
                     // Publish only after a fresh capture confirms the baseline and the mouse is up.
                     self.generation += 1 // Reject any capture already in flight when inference finished.
+                    self.recordActivity(.powerPoint, accepted: false)
                     self.hiddenSuggestion = (context.current, suggestion)
                     self.poll()
                 case .failure(let error):
@@ -1327,7 +1204,10 @@ final class Controller: NSObject, NSApplicationDelegate {
                 self.setPhase(.read)
                 guard revision == self.generation else { return }
                 switch result {
-                case .success(let state): _ = self.history.observe(state, acceptedSuggestion: proposal.summary); self.message("已采纳")
+                case .success(let state):
+                    self.recordActivity(.powerPoint, accepted: true)
+                    _ = self.history.observe(state, acceptedSuggestion: proposal.summary)
+                    self.message("已采纳")
                 case .failure(let error): self.message(error.localizedDescription)
                 }
             }

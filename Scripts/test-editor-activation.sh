@@ -5,6 +5,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cat > "$tmp/main.swift" <<'SWIFT'
 import Foundation
+import CursorCore
 precondition(OfficeHost(bundleIdentifier: "com.microsoft.Powerpoint") == .powerPoint)
 precondition(OfficeHost(bundleIdentifier: "com.microsoft.word") == .word)
 precondition(OfficeHost(bundleIdentifier: "com.microsoft.Words") == nil)
@@ -14,21 +15,29 @@ let suite = "OfficeCursor.Startup.Tests." + UUID().uuidString
 let defaults = UserDefaults(suiteName: suite)!
 defer { defaults.removePersistentDomain(forName: suite) }
 let startup = StartupPreferences(defaults: defaults)
-precondition(startup.needsWelcome(hasSavedConnection: false) && !startup.resumesPowerPoint)
-precondition(!startup.needsWelcome(hasSavedConnection: true))
-defaults.set(true, forKey: "hasUsedWord")
-precondition(!startup.needsWelcome(hasSavedConnection: false) && !startup.resumesPowerPoint)
-defaults.removeObject(forKey: "hasUsedWord")
-startup.openedControls()
-precondition(!startup.needsWelcome(hasSavedConnection: false))
-defaults.set(true, forKey: "hasStartedSession")
-precondition(startup.resumesPowerPoint)
-startup.resumesPowerPoint = false
-precondition(!StartupPreferences(defaults: defaults).resumesPowerPoint)
-startup.startedPowerPoint(followingEditor: true)
-precondition(startup.resumesPowerPoint)
-startup.startedPowerPoint(followingEditor: false)
-precondition(!startup.resumesPowerPoint)
+precondition(startup.followsOffice)
+defaults.set(true, forKey: "hasOpenedControls")
+precondition(startup.followsOffice)
+startup.followsOffice = false
+precondition(!StartupPreferences(defaults: defaults).followsOffice)
+startup.followsOffice = true
+precondition(StartupPreferences(defaults: defaults).followsOffice)
+let activity = EditingActivity(defaults: defaults)
+let calendar = Calendar(identifier: .gregorian)
+let today = calendar.startOfDay(for: Date())
+func day(_ offset: Int) -> Date { calendar.date(byAdding: .day, value: offset, to: today)! }
+activity.record(.word, accepted: false, at: today)
+activity.record(.word, accepted: true, at: today)
+activity.record(.powerPoint, accepted: false, at: day(-6))
+activity.record(.word, accepted: false, at: day(-29))
+activity.record(.powerPoint, accepted: true, at: day(-30))
+let days = EditingActivity(defaults: defaults).days
+func counts(_ span: Int?) -> EditingDay { EditingActivity.interval(days, span: span, now: today).total }
+precondition(counts(1) == EditingDay(word: 1, wordAccepted: 1))
+precondition(counts(7).slides == 1 && counts(7).previews == 2)
+precondition(counts(30).word == 2 && counts(30).slidesAccepted == 0)
+precondition(counts(nil).accepted == 2)
+precondition(EditingActivity.interval([:], span: nil).total == EditingDay())
 let directory = URL(fileURLWithPath: CommandLine.arguments[1])
 var callbacks = 0
 var monitor: PreviewActivityMonitor? = PreviewActivityMonitor(directory: directory) { callbacks += 1 }
@@ -55,5 +64,7 @@ precondition(callbacks == background)
 monitor = nil
 print("Exact editor identities, hidden preview command wakeup, foreground sampling and idle suspension passed")
 SWIFT
-swiftc Sources/CursorApp/StartupPreferences.swift Sources/CursorApp/PreviewActivityMonitor.swift Sources/CursorCore/OfficeDocument.swift "$tmp/main.swift" -o "$tmp/check"
+swift build --target CursorCore >/dev/null
+bin=$(swift build --show-bin-path)
+swiftc -I "$bin/Modules" "$bin"/CursorCore.build/*.swift.o Sources/CursorApp/EditingActivity.swift Sources/CursorApp/StartupPreferences.swift Sources/CursorApp/PreviewActivityMonitor.swift "$tmp/main.swift" -o "$tmp/check"
 "$tmp/check" "$tmp"

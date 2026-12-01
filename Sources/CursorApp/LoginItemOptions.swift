@@ -2,7 +2,7 @@ import AppKit
 import ServiceManagement
 
 final class LoginItemOptions: NSStackView {
-    private let toggle = NSButton(checkboxWithTitle: "登录 Mac 时启动 Office Cursor", target: nil, action: nil)
+    private let toggle = NSSwitch()
     private let settings = NSButton(title: "打开登录项设置…", target: nil, action: nil)
     private let detail = NSTextField(wrappingLabelWithString: "")
     private let queue = DispatchQueue(label: "OfficeCursor.login-item", qos: .userInitiated)
@@ -23,7 +23,10 @@ final class LoginItemOptions: NSStackView {
         detail.textColor = .secondaryLabelColor
         detail.preferredMaxLayoutWidth = 480
         detail.isHidden = true
-        addArrangedSubview(toggle)
+        toggle.setAccessibilityLabel("登录 Mac 时启动 Office Cursor")
+        let row = WorkspaceLayout.row("登录 Mac 时启动 Office Cursor", toggle)
+        addArrangedSubview(row)
+        row.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
         addArrangedSubview(detail)
         addArrangedSubview(settings)
     }

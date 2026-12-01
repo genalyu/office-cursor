@@ -65,7 +65,7 @@ final class ModelSettings: NSObject {
         if status == errSecItemNotFound { return nil }
         guard status == errSecSuccess else {
             let detail = status == errSecUserCanceled ? "已取消授权。需要时可再次点击解锁。"
-                : "系统未允许读取已保存的密钥。可以重新解锁，或在「更多选项 → 模型连接」选择其他连接。"
+                : "系统未允许读取已保存的密钥。可以重新解锁，或在「应用配置 → 模型连接」选择其他连接。"
             throw NSError(domain: NSOSStatusErrorDomain, code: Int(status),
                           userInfo: [NSLocalizedDescriptionKey: detail])
         }
@@ -133,7 +133,7 @@ final class ModelSettings: NSObject {
                         settings = APISettings(model: model, key: key, baseURL: base)
                     } else {
                         throw NSError(domain: "OfficeCursor.ModelConnection", code: 1,
-                                      userInfo: [NSLocalizedDescriptionKey: "钥匙串中找不到此接口的密钥。请在「更多选项 → 模型连接」检查接口或选择其他连接。"])
+                                      userInfo: [NSLocalizedDescriptionKey: "钥匙串中找不到此接口的密钥。请在「应用配置 → 模型连接」检查接口或选择其他连接。"])
                     }
                     // Reusing an existing key needs no second Keychain write/prompt.
                     preferences.set(base, forKey: "modelBase")

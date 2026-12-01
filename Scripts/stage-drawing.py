@@ -1934,6 +1934,7 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                                     history = history[-7:] + [dict(final_state, acceptedSuggestion=summary)]
                                     queued_acceptance = final_state
                                     last_prediction = None
+                                    print("PPT_CURSOR_ACCEPTED", flush=True)
                                     print("已采纳，正在准备下一条建议…", flush=True)
                                     staged = candidate / "after.pptx"
                                     if staged.is_file() and file_revision(source) == source_revision:

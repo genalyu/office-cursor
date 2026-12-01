@@ -1,5 +1,10 @@
 # Changelog
 
+## Office Cursor preview — build 72
+
+- Launch and reopen quietly. Office Cursor follows the foreground Word or PowerPoint document and suspends the previous session when the user switches away. A single pause preference covers both editors. Unaccepted suggestions advance after 15 seconds of visible review in either editor.
+- Show each editing phase as a menu bar symbol. Open the compact panel for details, local activity counts and trends, or open the sidebar workspace and settings explicitly.
+
 ## Office Cursor preview — build 71
 
 - Word shows a nonactivating lower-left review card. Accept with Tab, continue editing to refresh the suggestion, or leave the card for 15 seconds to request another. Start or pause from the menu bar. Word keeps keyboard focus and verifies the target again before writing.

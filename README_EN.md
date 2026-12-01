@@ -2,7 +2,7 @@
 
 <p align="center"><a href="README.md">简体中文</a> · English · <a href="https://genalyu.github.io/office-cursor/?lang=en">Watch demos</a> · <a href="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml">Build &amp; tests</a> · <a href="LICENSE">MIT</a></p>
 
-**Office Cursor helps you edit in Microsoft Word and PowerPoint on macOS.** Choose your editor, describe the change, review the suggestion and accept it in your document.
+**Office Cursor helps you edit in Microsoft Word and PowerPoint on macOS.** It launches quietly in the menu bar and follows the frontmost editor. Review suggestions in the lower-left corner of your document and press Tab to accept.
 
 - **Word** can rewrite a selected paragraph, insert another before or after it, change its alignment or heading level, or search for a public image to embed after it. Review the proposed text, position, paragraph formatting or image and its source, in a lower-left card while Word keeps keyboard focus. Press Tab to accept, keep editing to refresh, or leave the card for 15 seconds to request another suggestion.
 - **PowerPoint** previews the next slide edit, accepts with Tab or a click, and searches for public images when a slide needs a photo.
@@ -12,6 +12,10 @@
 > Preview software. Requires macOS 13+, the corresponding Office desktop app and a working model connection. The download includes Python and Pillow. PowerPoint uses macOS Quick Look for page previews when LibreOffice is absent. Not notarized by Apple. The banner is a workflow illustration; compatibility validation remains ongoing.
 
 ## See the workflow
+
+Menu bar activity panel and General settings. Counts start when this Mac records its first suggestion.
+
+<table><tr><td width="29%"><img src="docs/media/source/menu-usage.png" alt="Office Cursor menu bar" /></td><td width="71%"><img src="docs/media/source/workspace-general.png" alt="Office Cursor settings" /></td></tr></table>
 
 [![Word before and after preview](docs/media/word-poster.png)](https://genalyu.github.io/office-cursor/?lang=en#word)
 
@@ -50,7 +54,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 [Apple Silicon preview v0.1.0-preview.71](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.71/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.71)
 
-Unzip and open `Office Cursor.app`. To start it in the menu bar at login, enable the login option under More options. A paused PowerPoint session stays paused across app restarts. Open the desktop Word or PowerPoint app for the document you want to edit. Open More options (the sliders in the top right) to configure the model or check dependencies. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
+Unzip and open `Office Cursor.app`. To start it in the menu bar at login, enable the login option under General. Pausing automatic prediction applies to both editors and persists across restarts. Open the desktop Word or PowerPoint app for the document you want to edit. Click the menu bar icon to open the workspace or settings. App Configuration contains the model connection and environment check. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
 Use **环境检查… (Environment Check)** in the app or menu to find missing local dependencies without reading the Keychain. The copyable summary excludes credentials, slide contents and full local paths. Installation checks do not verify model login or network access. [Troubleshooting guide](docs/USER-GUIDE.zh-CN.md#环境检查).
 
@@ -71,15 +75,15 @@ open "dist/Office Cursor.app"
 
 [Other releases](https://github.com/genalyu/office-cursor/releases): check the commit, architecture and dependencies. Default lightweight source builds discover the repository's `.venv`; relocated apps require a Python installation with Pillow in a supported location.
 
-For Word, open a copy of the [Word example](Examples/Word-Demo.docx) and place the cursor in a body paragraph. Choose Word in Office Cursor and check the filename. Enter an instruction, press ⌘Return and compare the proposed text before accepting.
+For Word, open a copy of the [Word example](Examples/Word-Demo.docx) and place the cursor in a body paragraph. Review the automatic suggestion in Word. Open the workspace from the menu bar for a specific instruction.
 
-Five consecutive Word acceptances were verified against the saved public DOCX. After switching files, select the new target in the control window. [Word verification record](docs/OFFICE-CURSOR-QA.md#five-word-acceptances-and-switching-files)
+Five consecutive Word acceptances were verified against the saved public DOCX. Office Cursor now follows the active document. [Word verification record](docs/OFFICE-CURSOR-QA.md#five-word-acceptances-and-switching-files)
 
 For PowerPoint, follow these steps.
 
 1. Open a copy of [Tab-Demo.pptx](Examples/Tab-Demo.pptx) in PowerPoint.
 2. Configure Codex CLI, OpenAI or Alibaba Cloud Bailian in the model settings. API keys stay in macOS Keychain; Codex CLI must already be signed in.
-3. Start prediction and return to PowerPoint. Edit, release the mouse and review the suggestion.
+3. Bring PowerPoint to the foreground. Edit, release the mouse and review the suggestion.
 4. Accept, dismiss, or pause. Accepted changes lead to another suggestion without a fixed round limit.
 
 A proposal failing model-output validation gets one immediate correction attempt before the normal 15/30/60-second backoff. Network/service faults, rate limits and empty proposals retain backoff; authorization errors require fixing the connection. An active session can make repeated billable model requests.

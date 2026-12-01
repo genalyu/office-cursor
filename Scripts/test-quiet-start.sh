@@ -26,15 +26,11 @@ for _ in 0..<5 {
 }
 SWIFT
 swiftc "$scratch/check.swift" -o "$scratch/check"
-defaults write "$domain" hasOpenedControls -bool true
 "$app/Contents/MacOS/OfficeCursor" --verbose > "$scratch/start.log" 2>&1 &
 app_pid=$!
-for attempt in $(seq 1 50); do
-    if grep -q '在 PowerPoint 打开本地 PPTX 后开始预测' "$scratch/start.log"; then break; fi
-    sleep 0.2
-done
-grep -q '在 PowerPoint 打开本地 PPTX 后开始预测' "$scratch/start.log"
+"$scratch/check" "$app_pid"
+open "$app"
 "$scratch/check" "$app_pid"
 kill -0 "$app_pid"
 if pgrep -P "$app_pid" >/dev/null; then echo "Unexpected idle worker." >&2; exit 1; fi
-echo "Returning user with no prior model session: no visible control window, running Office editor or child worker."
+echo "First launch and Finder reopen: no visible control window, running Office editor or child worker."
