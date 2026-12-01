@@ -1,21 +1,27 @@
-<p align="center"><img src="docs/media/hero.svg" alt="Office Cursor — Edit Word documents and PowerPoint slides together." width="100%" /></p>
+# Office Cursor
 
-<p align="center"><a href="README.md">简体中文</a> · English · <a href="https://genalyu.github.io/office-cursor/?lang=en">Watch demos</a> · <a href="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml">Build &amp; tests</a> · <a href="LICENSE">MIT</a></p>
+Review AI suggestions inside Microsoft Word and PowerPoint on macOS. Press **Tab** to accept. Office Cursor runs quietly in the menu bar and follows the document in the foreground.
 
-**Office Cursor helps you edit in Microsoft Word and PowerPoint on macOS.** It launches quietly in the menu bar and follows the frontmost editor. Review suggestions in the lower-left corner of your document and press Tab to accept.
+[Download for Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.72/office-cursor-macOS-arm64.zip) · [Watch the 13-second tour](https://genalyu.github.io/office-cursor/?lang=en#foreground) · [User guide (Chinese)](docs/USER-GUIDE.zh-CN.md) · [简体中文](README.md)
 
-- **Word** can rewrite a selected paragraph, insert another before or after it, change its alignment or heading level, or search for a public image to embed after it. Review the proposed text, position, paragraph formatting or image and its source, in a lower-left card while Word keeps keyboard focus. Press Tab to accept, keep editing to refresh, or leave the card for 15 seconds to request another suggestion.
-- **PowerPoint** previews the next slide edit, accepts with Tab or a click, and searches for public images when a slide needs a photo.
+[![Build 72 showing the original and suggested titles in a lower-left Word preview with a Tab action](docs/media/foreground-72-poster.png)](https://genalyu.github.io/office-cursor/?lang=en#foreground)
 
-[Watch the Word editing demo](https://genalyu.github.io/office-cursor/?lang=en#word) · [Watch five PowerPoint edits](https://genalyu.github.io/office-cursor/?lang=en#demo)
+## Editing in Office
 
-> Preview software. Requires macOS 13+, the corresponding Office desktop app and a working model connection. The download includes Python and Pillow. PowerPoint uses macOS Quick Look for page previews when LibreOffice is absent. Not notarized by Apple. The banner is a workflow illustration; compatibility validation remains ongoing.
+- **Word** previews revisions, new paragraphs, heading styles and sourced images at the lower left. Press Tab to accept or continue typing to refresh the suggestion.
+- **PowerPoint** previews changes to slide text, layout and images. It searches for public images automatically and accepts optional reference pictures. While editing slide text, use ⌥⌘Return or the shortcut shown in the preview.
+- **Switching apps** hands prediction to the foreground editor. Other apps put the assistant on standby. A preview left visible for 15 seconds gives way to another prediction.
 
-## See the workflow
+## Menu bar and settings
 
-Menu bar activity panel and General settings. Counts start when this Mac records its first suggestion.
+The menu bar symbol changes as Office Cursor reads, predicts, searches, previews and writes. Click it to see the current phase and local activity. The workspace and settings open when you select them in this panel.
 
-<table><tr><td width="29%"><img src="docs/media/source/menu-usage.png" alt="Office Cursor menu bar" /></td><td width="71%"><img src="docs/media/source/workspace-general.png" alt="Office Cursor settings" /></td></tr></table>
+<table><tr><td width="29%"><a href="docs/media/source/menu-usage.png"><img src="docs/media/source/menu-usage.png" alt="Menu bar panel with local suggestion and acceptance counts" /></a></td><td width="71%"><a href="docs/media/source/workspace-general.png"><img src="docs/media/source/workspace-general.png" alt="General settings for appearance, Tab and launch at login" /></a></td></tr></table>
+
+[Full-size Word preview](docs/media/source/word-inline-72.png) · [Build 72 verification](docs/OFFICE-CURSOR-QA.md#foreground-office-workflow-build-72) · [Roadmap](docs/OFFICE-CURSOR-PLAN.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+
+<details>
+<summary>Earlier demos · consecutive edits, image search and editable examples</summary>
 
 [![Word before and after preview](docs/media/word-poster.png)](https://genalyu.github.io/office-cursor/?lang=en#word)
 
@@ -25,7 +31,7 @@ An edited replay of real model previews: five consecutive accepted edits, an exp
 
 [![Office Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/office-cursor/?lang=en#demo)
 
-### Real application windows
+### Earlier application windows
 
 The actual search result and review controls on the left; the accepted image in PowerPoint on the right. No reference image was uploaded. Existing text, arrows and step numbers were preserved. Click either screenshot for its original size.
 
@@ -36,6 +42,8 @@ The [24-second native-window walkthrough](https://genalyu.github.io/office-curso
 [Watch the 11-second Word image demo](https://genalyu.github.io/office-cursor/?lang=en#word-image). In Word, ask for a photo, review its source and accept it into the document. [See the image preview](docs/media/source/word-image-preview.jpg) · [See the saved Word document](docs/media/source/word-image-accepted.jpg)
 
 Open the editable result of five consecutive acceptances in build 65. The slide contains the original labels, two arrows, a title, a public-domain photo and its caption. [Download the PowerPoint example](https://github.com/genalyu/office-cursor/raw/refs/heads/main/Examples/Solar-Workflow.pptx)
+
+</details>
 
 ## Features
 

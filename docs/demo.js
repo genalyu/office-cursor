@@ -1,15 +1,17 @@
 const english = new URLSearchParams(location.search).get('lang') === 'en';
 const copy = {
+  foreground:'Current version tour',foregroundMeta:'13 sec · Build 72',
   wordImage:"Find a Word image", wordImageMeta:"11 sec · Actual screenshots",
   word:"Edit a Word paragraph", wordMeta:"9 sec · Actual screenshots",
-  skip:'Skip to video',source:'GitHub source',eyebrow:'Open-source Word and PowerPoint companion · macOS preview',
-  heading:'Edit together in Word and PowerPoint.',lead:'Keep working in Word or PowerPoint. Tell AI what to change, review its suggestion, and accept when ready. Then keep collaborating.',
-  install:'Download for Apple Silicon',play:'Play demo',pause:'Pause video',native:'Native-window tour',nativeMeta:'24 sec · Actual screenshots',demo:'Full workflow replay',demoMeta:'74 sec · Five accepted edits',promo:'Project overview',promoMeta:'18 sec · Quick introduction',
-  disclosure:'Edited real test screenshots or model previews, not continuous screen recordings. Playback duration is not model response time.',
-  download:'Download this video',next:'Keep your own pace',nextBody:'Give a specific request, or let AI suggest a next step from the current slide. Accept, dismiss or pause — you decide.',guide:'User guide (Chinese)',editableSlide:'Download editable PPTX',wordVerification:'Word verification',verification:'PowerPoint verification',credits:'Sources and capture details',
+  skip:'Skip to video',source:'GitHub source',eyebrow:'Office Cursor · macOS preview 72',
+  heading:'Press Tab to accept edits in Word and PowerPoint.',lead:'Office Cursor stays in the menu bar and follows the foreground document. Review suggestions at the lower left, keep typing to refresh them, or switch to another app to put prediction on standby.',
+  install:'Download for Apple Silicon',play:'Play demo',pause:'Pause video',native:'Earlier PowerPoint tour',nativeMeta:'24 sec · Actual screenshots',demo:'Full workflow replay',demoMeta:'74 sec · Five accepted edits',promo:'Project overview',promoMeta:'18 sec · Quick introduction',
+  disclosure:'These tours use captures of real windows and model previews. The other clips show earlier versions.',
+  download:'Download this video',next:'Try Office Cursor',nextBody:'Open a local DOCX or PPTX to review suggestions in your document. For a specific editing request, open the workspace from the menu bar.',guide:'User guide (Chinese)',editableSlide:'Download editable PPTX',wordVerification:'Word verification',verification:'PowerPoint verification',credits:'Sources and capture details',
   requirements:'Requires macOS 13+, the corresponding Office desktop app and a model connection. The download includes Python and Pillow. PowerPoint uses macOS Quick Look for page previews when LibreOffice is absent. The current preview package is not notarized by Apple.'
 };
 const clips = {
+  foreground:{file:'foreground-72',poster:'foreground-72-poster.png',kind:['第 72 版 · 实际窗口截图','Build 72 · Actual window captures'],title:['文稿内预览、菜单栏与设置','In-document preview, menu bar and settings'],description:['在 Word 左下角核对标题改写，随后查看菜单栏用量面板和通用设置。','Review a suggested title in the lower-left corner of Word, then see the menu bar activity panel and General settings.']},
   'word-image':{file:'word-image',poster:'word-image-poster.jpg',kind:['真实窗口 · 截图剪辑','Real windows · Edited screenshots'],title:['在 Word 段落后插入配图','Find and insert a picture in Word'],description:['模型搜索光伏电站照片。核对图片与来源后采纳，照片会嵌入当前段落之后。','The model searches for a solar farm photo. Review its source and placement, then accept it into the open Word document.']},
   word:{file:'word-review',poster:'word-poster.png',kind:['真实窗口 · 截图剪辑','Real windows · Edited screenshots'],title:['在 Word 中改写一段文字','Revise a paragraph in Word'],description:['在 Office Cursor 核对修改前后的句子，点击采纳后在 Word 中查看结果。','Compare the two sentences in Office Cursor and see the accepted change in Word.']},
   native:{file:'native-walkthrough',poster:'native-poster.png',kind:['真实窗口 · 截图剪辑','Real windows · Edited screenshots'],title:['在 PowerPoint 中预览和采纳','Review and accept in PowerPoint'],description:['真实窗口展示自动搜图的建议、来源入口和采纳后的 PowerPoint。未上传参考图，原有流程图保持可编辑。','Actual windows show an automatically searched image, its source and the accepted PowerPoint result. No reference image was uploaded; the original process remained editable.']},
@@ -31,7 +33,7 @@ if (english) {
 }
 function updatePlayLabel() { play.textContent = player.paused ? (english ? copy.play : '播放演示') : (english ? copy.pause : '暂停播放'); }
 function selectClip(key) {
-  if (!Object.hasOwn(clips, key)) key = 'native';
+  if (!Object.hasOwn(clips, key)) key = 'foreground';
   if (selected === key) return;
   selected = key;
   const clip = clips[key], locale = english ? 1 : 0;
@@ -75,7 +77,7 @@ player.addEventListener('error', showLoadError);
 player.querySelector('source').addEventListener('error', showLoadError);
 function followRoute() {
   const key = location.hash.slice(1);
-  if (Object.hasOwn(clips, key)) selectClip(key);
+  if (!key || Object.hasOwn(clips, key)) selectClip(key);
 }
 window.addEventListener('hashchange', followRoute);
 window.addEventListener('popstate', followRoute);

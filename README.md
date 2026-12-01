@@ -1,43 +1,37 @@
-<p align="center">
-  <img src="docs/media/hero.svg" alt="Office Cursor — 你编辑，AI 接着想。先预览，再采纳。" width="100%" />
-</p>
+# Office Cursor
 
-<p align="center">
-  <a href="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml"><img src="https://github.com/genalyu/office-cursor/actions/workflows/preview.yml/badge.svg" alt="Build and tests" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-138c85" alt="MIT License" /></a>
-  <img src="https://img.shields.io/badge/macOS-13%2B-263c50" alt="macOS 13 or later" />
-  <img src="https://img.shields.io/badge/status-preview-e9aa4b" alt="Preview" />
-</p>
+在 macOS 的 Word 和 PowerPoint 里预览 AI 建议，按 **Tab** 采纳。Office Cursor 静默驻留菜单栏，自动跟随前台文稿。
 
-<p align="center">
-  简体中文 · <a href="README_EN.md">English</a><br />
-  <a href="https://genalyu.github.io/office-cursor/">在线演示</a> · <a href="#开始使用">开始使用</a> · <a href="docs/USER-GUIDE.zh-CN.md">使用指南</a> · <a href="docs/OFFICE-CURSOR-PLAN.md">路线图</a> · <a href="CONTRIBUTING.md">参与贡献</a>
-</p>
+[下载 Mac 预览版 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.72/office-cursor-macOS-arm64.zip) · [观看 13 秒演示](https://genalyu.github.io/office-cursor/#foreground) · [使用指南](docs/USER-GUIDE.zh-CN.md) · [English](README_EN.md)
 
-**Office Cursor 是用于 Microsoft Word 和 PowerPoint 的开源 macOS 编辑助手。** 打开后静默驻留菜单栏，自动跟随前台 Word 或 PowerPoint。留在文稿中查看左下角预览，按 Tab 采纳。点击菜单栏图标可查看状态、用量或打开主窗口。
+[![Office Cursor 第 72 版：Word 左下角对照原标题和建议，可直接按 Tab 采纳](docs/media/foreground-72-poster.png)](https://genalyu.github.io/office-cursor/#foreground)
 
-- **Word**：选择正文段落，可以改写文字、在前后插入新段落、调整对齐方式、把正文设为标题，或让模型为这一段搜索配图。预览会显示文字对照、插入位置、标题级别、对齐变化或带来源的图片，按 Tab 采纳后继续预测。继续输入会更新建议，停留 15 秒未采纳会自动换一条。
-- **PowerPoint**：在左下角查看当前页的修改建议，按 Tab 或点击采纳。停留 15 秒未采纳会继续寻找建议。需要配图时可自动搜索公开素材。
+## 在文稿里使用
 
-[观看 Word 段落改写演示](https://genalyu.github.io/office-cursor/#word) · [观看 PowerPoint 连续采纳](https://genalyu.github.io/office-cursor/#demo)
+- **Word** 根据光标所在段落提出建议。左下角可核对改写、插入段落、标题样式和图片建议。按 Tab 采纳，继续输入会刷新建议。
+- **PowerPoint** 跟随当前页，预览文字、布局或配图修改。需要图片时会自动搜索公开素材，也可以提供参考图。编辑文本时使用 ⌥⌘Return，以预览上显示的快捷键为准。
+- **切换应用** 时，Word 和 PowerPoint 会自动交接，切到其他应用则待命。预览在前台停留 15 秒未采纳，会继续寻找建议。
 
-> 当前为 macOS 预览版。需要相应的桌面版 Office 应用和模型连接。下载包内置 Python 和 Pillow。PowerPoint 在未安装 LibreOffice 时使用 macOS 快速查看生成页面预览。应用尚未 Apple 公证；完整兼容性验证仍在进行。顶部图是工作流程示意，实际功能以本文与验证记录为准。
+## 菜单栏与设置
 
-## 看看协作过程
+菜单栏用图标显示读取、预测、搜图、待采纳和写入等阶段。点击图标可查看详情和本机协作用量。只有主动选择「打开主窗口」或点击设置齿轮，才会打开对应窗口。
 
-菜单栏用量面板与主窗口的通用设置。用量从本机首次记录建议时开始累计。
+<table><tr><td width="29%"><a href="docs/media/source/menu-usage.png"><img src="docs/media/source/menu-usage.png" alt="菜单栏按天统计生成建议和采纳次数" /></a></td><td width="71%"><a href="docs/media/source/workspace-general.png"><img src="docs/media/source/workspace-general.png" alt="通用设置里的外观、Tab 快捷键和登录启动" /></a></td></tr></table>
 
-<table><tr><td width="29%"><img src="docs/media/source/menu-usage.png" alt="Office Cursor menu bar" /></td><td width="71%"><img src="docs/media/source/workspace-general.png" alt="Office Cursor settings" /></td></tr></table>
+[查看 Word 预览原图](docs/media/source/word-inline-72.png) · [第 72 版实测记录](docs/OFFICE-CURSOR-QA.md#foreground-office-workflow-build-72) · [路线图](docs/OFFICE-CURSOR-PLAN.md) · [参与贡献](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
+
+<details>
+<summary>历史演示 · 连续采纳、自动配图与可编辑示例</summary>
 
 [![Word 修改前后的对照预览](docs/media/word-poster.png)](https://genalyu.github.io/office-cursor/#word)
 
 [18 秒项目介绍](https://genalyu.github.io/office-cursor/#promo) · [74 秒演示回放](https://genalyu.github.io/office-cursor/#demo) · [字幕与素材来源](docs/media/README.md)
 
-下面是本次真实模型输出的剪辑回放，包含五轮连续采纳、按明确要求修改文字，以及自主搜索配图。**不是实时录屏；播放时长不代表响应速度。**
+回放使用早期版本的真实模型输出，展示五轮连续采纳、按要求改字和自动配图。
 
 [![Office Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/office-cursor/#demo)
 
-### 真实界面
+### 早期版本的原生界面
 
 左侧是实际搜图建议和来源入口，右侧是采纳后的 PowerPoint。没有上传参考图；原有文字、箭头和编号保留。点击图片可查看原图。
 
@@ -50,6 +44,8 @@
 <table><tr><td width="33%"><a href="docs/media/source/word-image-preview.jpg"><img src="docs/media/source/word-image-preview.jpg" alt="Word 图片预览与来源" /></a></td><td width="67%"><a href="docs/media/source/word-image-accepted.jpg"><img src="docs/media/source/word-image-accepted.jpg" alt="光伏电站照片已插入标题与正文之间" /></a></td></tr></table>
 
 第 65 版在一份公开文稿中连续采纳五次，留下可编辑的文字、箭头、照片和图注。[下载这份 PPTX 示例](https://github.com/genalyu/office-cursor/raw/refs/heads/main/Examples/Solar-Workflow.pptx)
+
+</details>
 
 ## 可以一起做什么
 

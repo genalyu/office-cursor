@@ -14,6 +14,14 @@
 
 - `source/compact-shapes-after.png`: build 44 real qwen4-max preview of three aligned number labels, later accepted as an editable PowerPoint group. This is a rendered slide, not a native application screenshot; it is not part of the current video sequence.
 
+## Build 72 foreground tour
+
+The repository cover, release page and default Pages video feature build 72. The 13-second tour uses three native window captures. The Word frame shows a disposable Chinese weekly report and a suggested shorter title. A local model fixture supplied the example response to the production controller. ScreenCaptureKit captured the Word window and the nonactivating review panel together. The text in the report is illustrative. The menu panel shows an empty local usage history and the General page shows the appearance and keyboard settings.
+
+[Word preview](source/word-inline-72.png) · [Menu bar](source/menu-usage.png) · [General settings](source/workspace-general.png) · [Tour with captions](https://genalyu.github.io/office-cursor/?lang=en#foreground)
+
+Rebuild the MP4, poster and English captions with `python3 Scripts/build-foreground-tour.py`. The script requires FFmpeg with drawtext and a Chinese font. Set `OFFICE_CURSOR_CJK_FONT` to supply a font path on another system.
+
 ## Native-window captures
 
 - `source/native-before.png`, `native-review.png`, `native-accepted.png`: unretouched window screenshots captured through the computer-use screenshot API during a real qwen4-max request on the public Native-Style-Live test deck. The request asked for a solar-power photo below the existing process. Commons search, preview, provenance and actual native insertion were verified; the original five objects were preserved, and an automatic caption proposal followed.
