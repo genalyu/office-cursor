@@ -1,6 +1,10 @@
 # Media provenance and reproduction
 
-[Watch the demos in your browser](https://genalyu.github.io/office-cursor/?lang=en). The buildless player is published by GitHub Pages from `main:/docs`, with HTTPS enforced. It serves the same repository MP4/VTT files directly; no external player, analytics, model access or credentials are involved. It supports Chinese/English, clip deep links, native video controls, captions and downloads. To preview locally, run `python3 -m http.server 8769 --bind 127.0.0.1 --directory docs` from the repository and open `http://127.0.0.1:8769/`.
+The project page shows one 16-second product tour per language. The first 12 seconds replay three verified PowerPoint states from the public process example. The final four seconds show a Word heading suggestion from the public interview-report fixture. The document labels, heading excerpt and captions are typeset for each language. These are edited replays. Rebuild both MP4s, posters and caption tracks with `python3 Scripts/build-product-tour.py` (Pillow, FFmpeg and the macOS Arial and Heiti fonts).
+
+[Chinese tour](https://genalyu.github.io/office-cursor/#demo) · [English tour](https://genalyu.github.io/office-cursor/en.html#demo)
+
+## Archived material
 
 - `hero.svg`: original, code-authored workflow illustration, not an application screenshot.
 - `promo.mp4`: 18-second overview of both editors, combining PowerPoint slide previews with native Word text-review and image-insertion captures.
@@ -16,7 +20,7 @@
 
 ## Build 72 foreground tour
 
-The repository cover, release page and default Pages video feature build 72. The 13-second tour uses three native window captures. The Word frame shows a disposable Chinese weekly report and a suggested shorter title. A local model fixture supplied the example response to the production controller. ScreenCaptureKit captured the Word window and the nonactivating review panel together. The text in the report is illustrative. The menu panel shows an empty local usage history and the General page shows the appearance and keyboard settings.
+Build 72 used this tour for its cover and Pages video. The 13-second tour uses three native window captures. The Word frame shows a disposable Chinese weekly report and a suggested shorter title. A local model fixture supplied the example response to the production controller. ScreenCaptureKit captured the Word window and the nonactivating review panel together. The text in the report is illustrative. The menu panel shows an empty local usage history and the General page shows the appearance and keyboard settings.
 
 [Word preview](source/word-inline-72.png) · [Menu bar](source/menu-usage.png) · [General settings](source/workspace-general.png) · [Tour with captions](https://genalyu.github.io/office-cursor/?lang=en#foreground)
 

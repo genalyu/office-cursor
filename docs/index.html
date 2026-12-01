@@ -3,69 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="开源 macOS 助手 Office Cursor 自动跟随前台 Word 或 PowerPoint，在文稿左下角预览 AI 建议，按 Tab 采纳。">
-  <meta property="og:title" content="Office Cursor · Word 与 PowerPoint 文稿内预览">
-  <meta property="og:description" content="留在文稿里，按 Tab 采纳。查看实际界面与演示，下载 macOS 预览版。">
-  <meta property="og:image" content="https://genalyu.github.io/office-cursor/media/foreground-72-poster.png">
+  <meta name="description" content="预览当前幻灯片的文字和布局建议。切到其他应用时也会准备，回来就能核对。也支持 Word。">
+  <meta property="og:title" content="Office Cursor · 在 PowerPoint 里，按 Tab 采纳下一步修改。">
+  <meta property="og:image" content="https://genalyu.github.io/office-cursor/media/tour-zh.png">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="color-scheme" content="dark">
-  <title>Office Cursor · 协作演示</title>
+  <title>Office Cursor · 在 PowerPoint 里，按 Tab 采纳下一步修改。</title>
   <link rel="stylesheet" href="demo.css">
   <script src="demo.js" defer></script>
 </head>
 <body>
-  <a class="skip" href="#player" data-i18n="skip">跳到视频</a>
-  <header class="site-header">
-    <a class="brand" href="https://github.com/genalyu/office-cursor" aria-label="Office Cursor GitHub"><span class="brand-mark" aria-hidden="true"></span>Office Cursor</a>
-    <nav aria-label="页面导航">
-      <a href="https://github.com/genalyu/office-cursor" data-i18n="source">GitHub 源码</a>
-      <a id="language" href="?lang=en#foreground" lang="en">English</a>
-    </nav>
+  <header><a class="brand" href="https://github.com/genalyu/office-cursor">Office Cursor</a>
+    <nav><a href="https://github.com/genalyu/office-cursor">GitHub</a><a href="en.html" hreflang="en">English</a></nav>
   </header>
   <main>
-    <section class="intro" aria-labelledby="heading">
-      <p class="eyebrow" data-i18n="eyebrow">Office Cursor · macOS 预览版 73</p>
-      <h1 id="heading" data-i18n="heading">在 Word 和 PowerPoint 里按 Tab 采纳建议</h1>
-      <p class="lead" data-i18n="lead">静默跟随前台文稿。Word 读取光标所在的整页，PowerPoint 读取当前幻灯片。需要配图时会主动联网搜图。建议显示在左下角，继续输入即可刷新。</p>
-      <a class="download" id="install-link" href="https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.73/office-cursor-macOS-arm64.zip" data-i18n="install">下载 Apple Silicon 版</a>
+    <section class="intro">
+      <h1>在 PowerPoint 里，按 Tab 采纳下一步修改。</h1>
+      <p>预览当前幻灯片的文字和布局建议。切到其他应用时也会准备，回来就能核对。也支持 Word。</p>
+      <div class="actions"><button id="copy" type="button">复制给 Codex 安装</button><a href="#manual">手动安装</a></div>
+      <p class="hint" id="status" role="status" data-success="已复制。粘贴到 Codex 并发送即可。" data-failure="请复制下方指令并发送给 Codex。">复制这句话，粘贴到 Mac 上的 Codex 并发送。</p>
+      <textarea id="request" readonly hidden aria-label="复制给 Codex 安装">请按这份说明，在我的 Mac 上安装并启动最新版 Office Cursor。https://github.com/genalyu/office-cursor/blob/main/docs/INSTALL.md</textarea>
+      <noscript><p>请按这份说明，在我的 Mac 上安装并启动最新版 Office Cursor。https://github.com/genalyu/office-cursor/blob/main/docs/INSTALL.md</p></noscript>
     </section>
-
-    <section class="showcase" aria-label="协作演示" id="showcase">
-      <div class="player-heading">
-        <div><p class="eyebrow" id="clip-kind">第 72 版 · 实际窗口截图</p><h2 id="clip-title">文稿内预览、菜单栏与设置</h2></div>
-        <button id="play" type="button" aria-controls="player" data-i18n="play">播放演示</button>
-      </div>
-      <video id="player" controls playsinline preload="metadata" poster="media/foreground-72-poster.png" aria-label="Office Cursor 协作演示" tabindex="0">
-        <source src="media/foreground-72.mp4" type="video/mp4">
-        <track kind="captions" src="media/foreground-72.vtt" srclang="en" label="English">
-        <p>浏览器无法播放视频。<a href="media/foreground-72.mp4" download>下载 MP4</a></p>
-      </video>
-      <div class="clip-picker" role="group" aria-label="选择演示" id="clip-picker">
-        <button type="button" data-clip="foreground" aria-pressed="true" aria-controls="player"><span data-i18n="foreground">界面导览</span><small data-i18n="foregroundMeta">13 秒 · 第 72 版</small></button>
-        <button type="button" data-clip="native" aria-pressed="false" aria-controls="player"><span data-i18n="native">早期 PowerPoint 导览</span><small data-i18n="nativeMeta">24 秒 · 实际窗口截图</small></button>
-        <button type="button" data-clip="word-image" aria-pressed="false" aria-controls="player"><span data-i18n="wordImage">Word 自动搜图</span><small data-i18n="wordImageMeta">11 秒 · 真实窗口截图</small></button>
-        <button type="button" data-clip="word" aria-pressed="false" aria-controls="player"><span data-i18n="word">Word 段落改写</span><small data-i18n="wordMeta">9 秒 · 真实窗口截图</small></button>
-        <button type="button" data-clip="demo" aria-pressed="false" aria-controls="player"><span data-i18n="demo">完整协作回放</span><small data-i18n="demoMeta">74 秒 · 五轮连续采纳</small></button>
-        <button type="button" data-clip="promo" aria-pressed="false" aria-controls="player"><span data-i18n="promo">项目介绍</span><small data-i18n="promoMeta">18 秒 · 快速了解</small></button>
-      </div>
-      <p id="clip-description">在 Word 左下角核对标题改写，随后查看菜单栏用量面板和通用设置。</p>
-      <p class="disclosure" data-i18n="disclosure">演示由实际窗口截图或模型预览剪辑而成。其余视频保留了早期版本的操作界面。</p>
-      <div class="player-footer"><a id="video-download" href="media/foreground-72.mp4" download data-i18n="download">下载当前视频</a><p id="playback-status" role="status" aria-live="polite"></p></div>
+    <video id="demo" aria-label="演示：从三个步骤到可编辑的 PowerPoint 流程图，再精简 Word 标题" playsinline controls preload="none" poster="media/tour-zh.png">
+      <source src="media/tour-zh.mp4" type="video/mp4">
+      <track kind="captions" src="media/tour-zh.vtt" srclang="zh-CN" label="中文">
+      <a href="media/tour-zh.mp4">下载中文演示</a>
+    </video>
+    <section id="manual" aria-labelledby="manual-heading">
+      <h2 id="manual-heading">手动安装</h2>
+      <p>下载并解压，将 Office Cursor.app 拖入「应用程序」，然后打开。 后续更新可在菜单栏的「通用 → 检查更新」安装。</p>
+      <a class="manual-download" href="https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.76/office-cursor-macOS-arm64.zip">下载 Apple Silicon 版 ↓</a>
+      <p class="hint">macOS 13 或更高版本 · 桌面版 PowerPoint 或 Word · 已登录的 Codex CLI 或 API 连接<br>当前下载包尚未经过 Apple 公证。</p>
     </section>
-
-    <section class="next" aria-labelledby="next-heading">
-      <div><h2 id="next-heading" data-i18n="next">试用 Office Cursor</h2><p data-i18n="nextBody">打开本地 DOCX 或 PPTX 即可在文稿中预览。需要指定修改内容时，从菜单栏打开主窗口。</p></div>
-      <div class="resources">
-        <a href="https://github.com/genalyu/office-cursor/blob/main/docs/USER-GUIDE.zh-CN.md" data-i18n="guide">使用指南</a>
-        <a href="https://github.com/genalyu/office-cursor/raw/refs/heads/main/Examples/Solar-Workflow.pptx" data-i18n="editableSlide">下载可编辑示例 PPTX</a>
-        <a href="https://github.com/genalyu/office-cursor/blob/main/docs/OFFICE-CURSOR-QA.md" data-i18n="wordVerification">Word 实测</a>
-        <a href="https://github.com/genalyu/office-cursor/blob/main/docs/QA-2026-11-28.md" data-i18n="verification">PowerPoint 实测</a>
-        <a href="https://github.com/genalyu/office-cursor/blob/main/docs/media/README.md" data-i18n="credits">素材与截图来源</a>
-      </div>
-    </section>
-    <p class="requirements" data-i18n="requirements">需要 macOS 13+、对应的桌面版 Office 应用和模型连接。下载包内置 Python 和 Pillow。PowerPoint 在未安装 LibreOffice 时使用 macOS 快速查看生成页面预览。当前安装包为预览版，尚未 Apple 公证。</p>
-    <noscript><p>可直接播放上方视频；也可下载 <a href="media/demo.mp4">74 秒协作回放</a>或<a href="media/promo.mp4">18 秒项目介绍</a>。</p></noscript>
   </main>
-  <footer><span>Office Cursor · MIT</span></footer>
+  <footer><span>Office Cursor</span><nav><a href="https://github.com/genalyu/office-cursor/blob/main/docs/USER-GUIDE.zh-CN.md">使用指南</a><a href="https://github.com/genalyu/office-cursor/blob/main/LICENSE">MIT 许可证</a></nav></footer>
 </body>
 </html>

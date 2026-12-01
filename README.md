@@ -1,142 +1,19 @@
 # Office Cursor
 
-在 macOS 的 Word 和 PowerPoint 里预览 AI 建议，按 **Tab** 采纳。Office Cursor 静默驻留菜单栏，自动跟随前台文稿。
+[English](README_EN.md)
 
-[下载 Mac 预览版 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.73/office-cursor-macOS-arm64.zip) · [观看 13 秒演示](https://genalyu.github.io/office-cursor/#foreground) · [使用指南](docs/USER-GUIDE.zh-CN.md) · [English](README_EN.md)
+在 PowerPoint 里预览文字和布局建议，按 **Tab** 采纳。切到其他应用时，Office Cursor 会继续为当前页准备建议。也支持 Word。
 
-[![Office Cursor 第 72 版：Word 左下角对照原标题和建议，可直接按 Tab 采纳](docs/media/foreground-72-poster.png)](https://genalyu.github.io/office-cursor/#foreground)
+## 安装
 
-## 在文稿里使用
+把下面这句话发给 Mac 上的 Codex。
 
-- **Word** 根据光标所在的整页正文提出建议，可以改同页其他段落，也会在图片能解释内容时主动联网寻找配图。左下角可核对改写、插入段落、标题样式和图片建议。按 Tab 采纳，继续输入会刷新建议。
-- **PowerPoint** 跟随当前页，预览文字、布局或配图修改。需要图片时会自动搜索公开素材，也可以提供参考图。编辑文本时使用 ⌥⌘Return，以预览上显示的快捷键为准。
-- **切换应用** 时，Word 和 PowerPoint 会自动交接，切到其他应用则待命。预览在前台停留 15 秒未采纳，会继续寻找建议。
-
-## 菜单栏与设置
-
-菜单栏用图标显示读取、预测、搜图、待采纳和写入等阶段。点击图标可查看详情和本机协作用量。只有主动选择「打开主窗口」或点击设置齿轮，才会打开对应窗口。
-
-<table><tr><td width="29%"><a href="docs/media/source/menu-usage.png"><img src="docs/media/source/menu-usage.png" alt="菜单栏按天统计生成建议和采纳次数" /></a></td><td width="71%"><a href="docs/media/source/workspace-general.png"><img src="docs/media/source/workspace-general.png" alt="通用设置里的外观、Tab 快捷键和登录启动" /></a></td></tr></table>
-
-[查看 Word 预览原图](docs/media/source/word-inline-72.png) · [第 73 版整页与配图实测](docs/OFFICE-CURSOR-QA.md#whole-page-word-predictions-build-73) · [路线图](docs/OFFICE-CURSOR-PLAN.md) · [参与贡献](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
-
-<details>
-<summary>历史演示 · 连续采纳、自动配图与可编辑示例</summary>
-
-[![Word 修改前后的对照预览](docs/media/word-poster.png)](https://genalyu.github.io/office-cursor/#word)
-
-[18 秒项目介绍](https://genalyu.github.io/office-cursor/#promo) · [74 秒演示回放](https://genalyu.github.io/office-cursor/#demo) · [字幕与素材来源](docs/media/README.md)
-
-回放使用早期版本的真实模型输出，展示五轮连续采纳、按要求改字和自动配图。
-
-[![Office Cursor — real model preview replay](docs/media/demo.gif)](https://genalyu.github.io/office-cursor/#demo)
-
-### 早期版本的原生界面
-
-左侧是实际搜图建议和来源入口，右侧是采纳后的 PowerPoint。没有上传参考图；原有文字、箭头和编号保留。点击图片可查看原图。
-
-<table><tr><td width="33%"><a href="docs/media/source/native-review.png"><img src="docs/media/source/native-review.png" alt="真实控制窗口：自动搜图后的预览、采纳与素材来源" /></a></td><td width="67%"><a href="docs/media/source/native-accepted.png"><img src="docs/media/source/native-accepted.png" alt="真实 PowerPoint：太阳能电站照片已插入，原有流程图保持可编辑" /></a></td></tr></table>
-
-[24 秒原生界面导览](https://genalyu.github.io/office-cursor/#native)使用这次实测的窗口截图剪辑，**不是连续录屏，也不用于测速**。演示页可直接播放、切换视频或下载 MP4。[截图、版本与素材说明](docs/media/README.md)。
-
-[11 秒 Word 配图演示](https://genalyu.github.io/office-cursor/#word-image)。在 Word 中也可以直接要求配图。左图是采纳前的预览和来源，右图是照片嵌入原文后的 Word 窗口。
-
-<table><tr><td width="33%"><a href="docs/media/source/word-image-preview.jpg"><img src="docs/media/source/word-image-preview.jpg" alt="Word 图片预览与来源" /></a></td><td width="67%"><a href="docs/media/source/word-image-accepted.jpg"><img src="docs/media/source/word-image-accepted.jpg" alt="光伏电站照片已插入标题与正文之间" /></a></td></tr></table>
-
-第 65 版在一份公开文稿中连续采纳五次，留下可编辑的文字、箭头、照片和图注。[下载这份 PPTX 示例](https://github.com/genalyu/office-cursor/raw/refs/heads/main/Examples/Solar-Workflow.pptx)
-
-</details>
-
-## 可以一起做什么
-
-| 场景 | Office Cursor 的工作方式 |
-| --- | --- |
-| 说清怎么改 | 在「本次修改要求」输入具体目标，针对当前页生成一条建议；预览确认后采纳 |
-| 完成布局 | 移动、缩放、旋转；纯几何修改采用快速示意预览 |
-| 继续编辑 | 支持文本、统一字号／加粗／斜体、部分原生图形和组合图形修改，采纳后继续提出建议 |
-| 找到配图 | 模型自行提出关键词，搜索 Commons 公有领域／CC0 素材，预览后插入；上传图片是可选补充 |
-| 保持控制 | 采纳、忽略、暂停、重新预测；切换应用时暂停展示，返回后重新核对 |
-| 知道进展 | 区分预测、搜素材、生成预览、待采纳、写入等状态，处理阶段显示已用时间 |
-| 接着上次做 | 已采纳对象保留本地恢复缓存，支持未保存插入对象后的会话恢复 |
-
-控制窗口提供修改要求输入、当前建议缩略图和采纳／忽略入口；浮动预览固定在 PowerPoint 窗口左下角，采纳按钮位于其上方。等待系统钥匙串授权时窗口保持响应。复杂替换可能只能另存为建议副本。详细支持范围和故障处理见[使用指南](docs/USER-GUIDE.zh-CN.md)。
-
-## 开始使用
-
-如需登录 Mac 后自动驻留菜单栏，可在「通用」中启用「登录 Mac 时启动 Office Cursor」。两个编辑器共用的暂停选择会保留到下次启动。
-
-### 下载预览版
-
-[下载 v0.1.0-preview.73 · Apple Silicon](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.73/office-cursor-macOS-arm64.zip) · [发布说明与校验文件](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.73)
-
-解压后打开 `Office Cursor.app`。使用 Word 模式需要桌面版 Word；PowerPoint 模式需要桌面版 PowerPoint。两种模式共用应用内的模型连接。在主窗口打开「应用配置 → 环境检查…」查看缺少的依赖，无需再次输入密钥；详见[环境检查指南](docs/USER-GUIDE.zh-CN.md#环境检查)。Intel Mac 当前请从源码构建。此包已通过 CI 测试和打包校验，但尚未 Apple 公证。
-
-### 从源码构建
-
-在 macOS 13+ 上安装 Xcode Command Line Tools（Swift 5.9+）。以下步骤构建 Word 配图和 PowerPoint 编辑所需的 Python 环境。仅使用 Word 的文字与段落格式功能时，克隆仓库后直接运行 `./Scripts/build-app.sh`，再运行 `./Scripts/check-environment.sh word`。
-
-```sh
-git clone https://github.com/genalyu/office-cursor.git
-cd office-cursor
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -r requirements.txt
-./Scripts/check-environment.sh
-./Scripts/build-app.sh
-open "dist/Office Cursor.app"
+```text
+请按这份说明，在我的 Mac 上安装并启动最新版 Office Cursor。https://github.com/genalyu/office-cursor/blob/main/docs/INSTALL.md
 ```
 
-[其他版本](https://github.com/genalyu/office-cursor/releases)。核对 release 说明中的提交、架构和依赖。默认的轻量源码构建会优先使用项目 `.venv`，移动应用后需确保常见 Python 安装位置中有 Pillow。
+[手动安装](https://genalyu.github.io/office-cursor/#manual) · macOS 13 或更高版本 · 桌面版 PowerPoint 或 Word · 已登录的 Codex CLI 或 API 连接
 
-### 第一条建议
+[![演示：从三个步骤到可编辑的 PowerPoint 流程图，再精简 Word 标题](docs/media/tour-zh.png)](https://genalyu.github.io/office-cursor/#demo)
 
-使用 Word 时，打开 [Word 示例](Examples/Word-Demo.docx) 的副本，在正文段落内放置光标。Word 会自动出现建议，在左下角核对后按 Tab 采纳。
-
-在公开 DOCX 上已验证连续五次采纳，并核对了保存后的正文。当前版本会跟随前台文稿。[Word 实测记录](docs/OFFICE-CURSOR-QA.md#five-word-acceptances-and-switching-files)
-
-使用 PowerPoint 时按以下步骤操作。
-
-1. 复制并打开 [Tab-Demo.pptx](Examples/Tab-Demo.pptx)，保留原始示例。
-2. 在「模型连接…」选择 Codex CLI、OpenAI 或阿里云百炼。API 密钥保存在 macOS 钥匙串；Codex CLI 需先登录。
-3. 将 PowerPoint 切到前台，编辑当前页并松开鼠标。
-4. 看清预览后按 Tab 或点击「采纳当前建议」。不合适就忽略；暂时不需要就暂停。
-
-每次采纳后自动继续，没有三次或固定次数上限。模型输出未通过格式或图形校验时，先立即纠正一轮；仍失败时，再按 15、30、60 秒间隔重试。网络、限流等临时故障与空建议保留退避，权限与鉴权问题需要修正连接。持续运行会产生后续模型调用。
-
-## 速度：分阶段说明
-
-常见文字修改和新增图形使用简短指令，由应用保留格式或生成原生可编辑图形，减少模型输出量。同机公开测试文稿的实测如下（不含人工审阅和后台等待）：
-
-| 场景 | 模型响应 | 预览渲染 |
-| --- | --- | --- |
-| 两次文字修改 | 1.793 / 2.106 秒 | 2.621 / 2.636 秒 |
-| 三个对齐的编号标签 | 4.608 秒 | 2.404 秒 |
-| 采纳后的下一条图形建议 | 6.686 秒 | 1.732 秒 |
-
-同页受控渲染基准中，会话复用临时配置将后续完整预览从 **2.206–2.276 秒降到 1.499–1.517 秒**，像素和 PPTX 内容一致，首轮仍需初始化。纯几何示意预览的一次样本为 0.103 秒。
-
-第 50 版把修改前页面的渲染与模型请求并行准备。一次真实文字修改从提交到预览就绪为 **5.11 秒**，其中模型 1.71 秒、修改后渲染 1.09 秒；采纳和自动续接均通过。固定 2 秒模拟模型的对照基准为 4.23–4.66 秒 → 3.28–3.33 秒，所有预览像素和 PPTX 内容一致。[复现方法与计时定义](docs/PERFORMANCE.md)。
-
-这些是具体样本，不是通用响应时间承诺。复杂图形仍可能需要较长的模型输出；网络素材搜索还会增加一次模型选择调用。三个编号的等价指令为 517 字节，对应完整图形描述 2,626 字节；这不等于所有任务都获得相同比例的提速。
-
-[测量和验证记录](docs/QA-2026-11-28.md) · [完整质量计划](docs/PRODUCT-PLAN.md)
-
-## 数据去向
-
-- **所选模型**：当前页文字、对象属性、最近最多 8 个内容状态；截图默认关闭，启用后发送整页渲染图。
-- **素材搜索**：模型生成的关键词发给 Wikimedia Commons，候选图片和来源信息提供给模型。提示词要求避开敏感名称，但不保证自动脱敏。
-- **本机**：密钥存钥匙串；已采纳副本缓存最多 12 页、7 天，恢复时核对源文件版本和对象结构，不替你保存原稿。
-
-没有应用分析埋点。[完整安全与数据说明](SECURITY.md)。
-
-## 贡献与维护
-
-欢迎可复现的问题、真实使用反馈和聚焦的改进。请勿在 issue 中上传密钥或私人文稿。
-
-```sh
-./Scripts/test-offline.sh
-# 可选：使用 LibreOffice 复现渲染性能对比
-python3 Scripts/test-fast-preview.py --benchmark
-```
-
-[贡献指南](CONTRIBUTING.md) · [问题反馈](https://github.com/genalyu/office-cursor/issues/new/choose) · [路线图](docs/OFFICE-CURSOR-PLAN.md) · [MIT License](LICENSE)
+[观看 16 秒演示](https://genalyu.github.io/office-cursor/#demo) · [使用指南](docs/USER-GUIDE.zh-CN.md) · [MIT](LICENSE)
