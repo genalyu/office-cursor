@@ -14,6 +14,6 @@ Install and launch the latest Office Cursor release on my Mac using this guide: 
 
 [Install manually](https://genalyu.github.io/office-cursor/en.html#manual) · macOS 13 or later · Desktop PowerPoint or Word · A signed-in Codex CLI or an API connection
 
-[![Demo showing a three-step PowerPoint diagram and a shorter Word heading](docs/media/tour-en.png)](https://genalyu.github.io/office-cursor/en.html#demo)
+[![Screen recording of adding a satellite photo to a PowerPoint briefing and shortening the title of the accompanying Word notes](docs/media/tour-en.png?v=live76)](https://genalyu.github.io/office-cursor/en.html#demo)
 
-[Watch the 16-second demo](https://genalyu.github.io/office-cursor/en.html#demo) · [User guide (Chinese)](docs/USER-GUIDE.zh-CN.md) · [MIT](LICENSE)
+[Watch the screen recording](https://genalyu.github.io/office-cursor/en.html#demo) · [User guide (Chinese)](docs/USER-GUIDE.zh-CN.md) · [MIT](LICENSE)

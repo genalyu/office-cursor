@@ -1,6 +1,8 @@
 # Media provenance and reproduction
 
-The project page shows one 16-second product tour per language. The first 12 seconds replay three verified PowerPoint states from the public process example. The final four seconds show a Word heading suggestion from the public interview-report fixture. The document labels, heading excerpt and captions are typeset for each language. These are edited replays. Rebuild both MP4s, posters and caption tracks with `python3 Scripts/build-product-tour.py` (Pillow, FFmpeg and the macOS Arial and Heiti fonts).
+The Chinese and English videos each follow a Topaz Solar Farm briefing in desktop PowerPoint and Word on macOS. Each language was recorded in its own Office session. The slide uses the project’s public solar workflow example and its supplied NASA satellite image. The Word notes describe the same image. Codex CLI generated the proposals from the open documents and the editing requests.
+
+ScreenCaptureKit recorded the Office document windows and their native suggestion overlays. The PowerPoint worker in preview 76 accepted the proposal through the menu command. The Word capture used the production session, review panel and writeback code with a recording driver activating the confirm button. The slide gained one picture. In Word only the first paragraph changed. The edits trim waiting time, crop the windows, and caption the footage. The English cut slows the brief PowerPoint preview and shows the Word document before and after acceptance.
 
 [Chinese tour](https://genalyu.github.io/office-cursor/#demo) · [English tour](https://genalyu.github.io/office-cursor/en.html#demo)
 

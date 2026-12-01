@@ -14,6 +14,6 @@
 
 [手动安装](https://genalyu.github.io/office-cursor/#manual) · macOS 13 或更高版本 · 桌面版 PowerPoint 或 Word · 已登录的 Codex CLI 或 API 连接
 
-[![演示：从三个步骤到可编辑的 PowerPoint 流程图，再精简 Word 标题](docs/media/tour-zh.png)](https://genalyu.github.io/office-cursor/#demo)
+[![PowerPoint 实录：给电站项目简报插入卫星照片，再到 Word 精简观察手记的标题](docs/media/tour-zh.png?v=live76)](https://genalyu.github.io/office-cursor/#demo)
 
-[观看 16 秒演示](https://genalyu.github.io/office-cursor/#demo) · [使用指南](docs/USER-GUIDE.zh-CN.md) · [MIT](LICENSE)
+[观看操作实录](https://genalyu.github.io/office-cursor/#demo) · [使用指南](docs/USER-GUIDE.zh-CN.md) · [MIT](LICENSE)
