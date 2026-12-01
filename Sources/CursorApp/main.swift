@@ -152,7 +152,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 case .success(let url?):
                     self.wordDocument = url
                     self.setPhase(.ready)
-                    self.message("请核对文稿名称，选择正文段落后生成建议。")
+                    self.message("已定位文稿，将根据光标所在页生成建议。")
                     if startOnSelection, self.foregroundEditor == .word, self.startup.followsOffice { self.generateWord("") }
                 case .success(nil):
                     self.setPhase(.document)

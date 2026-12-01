@@ -14,7 +14,7 @@ precondition(baseline.belongs(to: URL(fileURLWithPath: "/private/never-send.docx
 precondition(!baseline.belongs(to: URL(fileURLWithPath: "/different/never-send.docx")))
 let context = WordContext(current: baseline, instruction: "Fix grammar", recentlyDismissed: ["Unnecessary title"])
 let encoded = String(decoding: try JSONEncoder().encode(context), as: UTF8.self)
-precondition(!encoded.contains("PRIVATE_FULL_BODY") && !encoded.contains("never-send") && encoded.contains("Earlier paragraph"))
+precondition(!encoded.contains("PRIVATE_FULL_BODY") && !encoded.contains("never-send") && !encoded.contains("Earlier paragraph") && encoded.contains("We helps."))
 let valid = #"{"summary":"Fix grammar","edits":[{"paragraphStart":10,"before":"We helps.","after":"We help."}]}"#
 let reply = valid.replacingOccurrences(of: #""paragraphStart":"#, with: #""operation":"replaceText","paragraphStart":"#)
 let imageReply = reply.replacingOccurrences(of: "replaceText", with: "insertImageAfter").replacingOccurrences(of: "We help.", with: "Topaz Solar Farm")

@@ -61,18 +61,21 @@ final class WordSession {
         self.run = run
         active = true
         let instruction = instruction, dismissed = dismissed
-        notify(.phase(.read, "正在读取 Word 当前段落…"))
+        notify(.phase(.read, "正在读取 Word 当前页…"))
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { () throws -> (WordSnapshot, WordPrediction, WordPicture?) in
                 guard let state = try WordBridge.capture(in: document) else { throw Failure.openDocument }
                 guard state.belongs(to: document) else { throw WordDocumentChanged() }
                 if let expected, expected != state { throw Failure.changed }
                 DispatchQueue.main.async {
-                    if self.token == generation { self.notify(.phase(.predict, "正在为当前段落生成建议…")) }
+                    if self.token == generation {
+                        let label = state.pageNumber.map { "第 " + String($0) + " 页" } ?? "当前页"
+                        self.notify(.phase(.predict, "正在为" + label + "生成建议…"))
+                    }
                 }
-                func predict(previousQuery: String? = nil) throws -> WordPrediction {
+                func predict(previousQuery: String? = nil, allowImages: Bool = true) throws -> WordPrediction {
                     let context = WordContext(current: state, instruction: instruction, recentlyDismissed: dismissed,
-                                              unsuccessfulImageQuery: previousQuery)
+                                              unsuccessfulImageQuery: previousQuery, allowImages: allowImages)
                     return try model.predict(context, document: document, run: run)
                 }
                 func search(_ query: String) throws -> WordPicture {
@@ -80,25 +83,40 @@ final class WordSession {
                     DispatchQueue.main.async {
                         if self.token == generation { self.notify(.phase(.search, "正在搜索公共图片 · " + query)) }
                     }
-                    return try WordPicture.search(query: query, run: run)
+                    let image = try WordPicture.search(query: query, run: run)
+                    if instruction.isEmpty, state.visuals?.contains(where: {
+                        $0.description.contains(image.metadata.sourceURL.absoluteString)
+                    }) == true { throw WordPicture.SearchFailure.noResults }
+                    return image
                 }
                 var prediction = try predict()
                 var picture: WordPicture?
                 if let edit = prediction.edits.first, edit.operation == .insertImageAfter {
-                    do { picture = try search(edit.after) }
-                    catch WordPicture.SearchFailure.noResults {
+                    do {
+                        do { picture = try search(edit.after) }
+                        catch WordPicture.SearchFailure.noResults {
+                            guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
+                            DispatchQueue.main.async {
+                                if self.token == generation { self.notify(.phase(.predict, "未找到合适图片，正在重新判断配图…")) }
+                            }
+                            let refined = try predict(previousQuery: edit.after)
+                            if let retry = refined.edits.first, retry.operation == .insertImageAfter {
+                                guard retry.paragraphStart == edit.paragraphStart,
+                                      retry.after.localizedCaseInsensitiveCompare(edit.after) != .orderedSame else {
+                                    throw WordPicture.SearchFailure.noResults
+                                }
+                                picture = try search(retry.after)
+                            }
+                            prediction = refined
+                        }
+                    } catch {
+                        guard instruction.isEmpty, !(error is CancellationError) else { throw error }
                         guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
+                        // A failed optional image lookup should not end automatic editing.
                         DispatchQueue.main.async {
-                            if self.token == generation { self.notify(.phase(.predict, "未找到合适图片，正在调整搜索词…")) }
+                            if self.token == generation { self.notify(.phase(.predict, "正在检查本页文字和格式…")) }
                         }
-                        let refined = try predict(previousQuery: edit.after)
-                        guard let retry = refined.edits.first, retry.operation == .insertImageAfter,
-                              retry.paragraphStart == edit.paragraphStart,
-                              retry.after.localizedCaseInsensitiveCompare(edit.after) != .orderedSame else {
-                            throw WordPicture.SearchFailure.noResults
-                        }
-                        prediction = refined
-                        picture = try search(retry.after)
+                        prediction = try predict(allowImages: false)
                     }
                 }
                 guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
@@ -200,7 +218,7 @@ final class WordSession {
         if (error as? Failure) == .changed || error is WordStaleSelection {
             instruction = ""
             dismissed = []
-            notify(.phase(.ready, "正文或选区已变化，继续为当前段落预测。"))
+            notify(.phase(.ready, "正文或选区已变化，继续为当前页预测。"))
             return
         }
         active = false
@@ -216,7 +234,7 @@ final class WordSession {
         var errorDescription: String? {
             switch self {
             case .openDocument: return "请在 Word 中打开本地 DOCX，并将光标放在正文中。"
-            case .changed: return "文稿或选区已变化，请在目标段落重新生成。"
+            case .changed: return "文稿或选区已变化，请在当前页重新生成。"
             }
         }
     }

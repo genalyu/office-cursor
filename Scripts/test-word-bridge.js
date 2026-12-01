@@ -1,10 +1,14 @@
 // Run after word.js in the same VM. This fixture mirrors Word's exclusive story end.
 const assert = require("node:assert/strict");
 const path = "/tmp/public.docx";
-let body, anchor, writes, reads, alignments, levels;
+let body, anchor, writes, reads, alignments, levels, pageStart, pageEnd, nextPageStart;
 function localStyle(level) { return level ? "标题 " + level : "正文"; }
 const doc = {
-    inlineShapes: [],
+    inlineShapes: [], shapes: [],
+    bookmarks: {byName: name => {
+        assert.equal(name, "\\Page");
+        return {startOfBookmark: () => pageStart, endOfBookmark: () => pageEnd ?? body.length - 1};
+    }},
     wordStyles: {byId: id => ({nameLocal: () => localStyle(-1 - id)})},
     posixFullName: () => path, name: () => "public.docx",
     textObject: {content: () => { reads++; return body; }, endOfContent: () => body.length},
@@ -16,8 +20,16 @@ function range(start, end) {
         startOfContent: () => start, endOfContent: () => end,
         get content() { return () => body.slice(start, end); },
         set content(value) { body = body.slice(0, start) + value + body.slice(end); writes++; },
-        get paragraphs() { return [paragraphAt(start)]; },
-        tables: [], fields: [], inlineShapes: []
+        get paragraphs() {
+            const result = [];
+            let pos = start === 0 ? 0 : body.lastIndexOf("\r", start - 1) + 1;
+            do {
+                result.push(paragraphAt(pos));
+                pos = body.indexOf("\r", pos) + 1;
+            } while (pos > 0 && pos < end);
+            return result;
+        },
+        sections: [], footnotes: [], tables: [], fields: [], inlineShapes: []
     };
 }
 function paragraphAt(start) {
@@ -39,12 +51,12 @@ const wordSelection = {
 };
 function Application() {
     return {running: () => true, documents: {length: 1, byName: () => doc}, activeDocument: doc,
-        selection: {textObject: wordSelection}, createRange: (_, {start, end}) => range(start, end)};
+        selection: {textObject: wordSelection}, getRangeInformation: ref => ref.startOfContent() >= nextPageStart ? "2" : "1", createRange: (_, {start, end}) => range(start, end)};
 }
 const ObjC = {import() {}, unwrap: value => value};
 const $ = {NSURL: {fileURLWithPath: path => ({URLByResolvingSymlinksInPath: {standardizedURL: {path}}})}};
 function prepare(text, index) {
-    body = text; anchor = index; reads = 0; writes = 0; alignments = new Map(); levels = new Map();
+    body = text; anchor = index; pageStart = 0; pageEnd = null; nextPageStart = Infinity; reads = 0; writes = 0; alignments = new Map(); levels = new Map();
 }
 for (const [initial, index, operation, after, expected] of [
     ["标题🌱\r正文\r", 0, "insertBefore", "前言", "前言\r标题🌱\r正文\r"],
@@ -55,7 +67,7 @@ for (const [initial, index, operation, after, expected] of [
 ]) {
     prepare(initial, index);
     const baseline = capture(path);
-    const edit = {paragraphStart: index, before: baseline.paragraphs[0].text.slice(0, -1), after, operation};
+    const edit = {paragraphStart: index, before: baseline.paragraphs.find(p => p.start === index).text.slice(0, -1), after, operation};
     const request = {baseline, proposal: {edits: [edit]}};
     assert.equal(apply(request).body, expected);
     assert.throws(() => apply(request), /WORD_STALE/);
@@ -80,14 +92,37 @@ assert.equal(writes, 1);
 
 prepare("Earlier\rTarget 🌱\rLater\r", 8);
 for (const level of [1, 2, 9, 0]) {
-    const baseline = capture(path), target = baseline.paragraphs[0];
+    const baseline = capture(path), target = baseline.paragraphs.find(p => p.start === 8);
     const request = {baseline, proposal: {edits: [{operation: "setHeadingLevel", paragraphStart: target.start,
         before: String(target.outlineLevel), after: String(level)}]}};
     const updated = apply(request);
     assert.equal(updated.body, baseline.body);
-    assert.equal(updated.paragraphs[0].style, localStyle(level));
-    assert.equal(updated.paragraphs[0].outlineLevel, level);
+    assert.equal(updated.paragraphs.find(p => p.start === 8).style, localStyle(level));
+    assert.equal(updated.paragraphs.find(p => p.start === 8).outlineLevel, level);
     assert.deepEqual([...levels.keys()], [8]);
     assert.throws(() => apply(request), /WORD_STALE/);
 }
 assert.equal(writes, 4);
+
+prepare("Previous\rThe long paragraph continues on the next page.\rNext\r", 19);
+pageStart = 13; pageEnd = 30;
+const split = capture(path);
+assert.deepEqual(split.paragraphs.map(p => p.text), [body.slice(13, 30)]);
+assert(split.paragraphs[0].partial);
+const fragment = {operation:"replaceText", paragraphStart:13, before:body.slice(13,30), after:"X".repeat(17)};
+const outside = body.slice(0,13) + fragment.after + body.slice(30);
+assert.throws(() => apply({baseline:split, proposal:{edits:[{...fragment,operation:"insertImageAfter"}]}}), /WORD_UNSUPPORTED/);
+assert.equal(apply({baseline:split, proposal:{edits:[fragment]}}).body, outside);
+prepare(Array.from({length:12}, (_, i) => "Note " + i + "\r").join("") + "Off page\r", 0);
+pageEnd = body.indexOf("Off page");
+const many = capture(path);
+assert.equal(many.paragraphs.length, 12);
+assert.throws(() => apply({baseline:many, proposal:{edits:[{operation:"replaceText",paragraphStart:pageEnd,before:"Off page",after:"X"}]}}), /WORD_STALE/);
+console.log("Whole-page anchors, clipped cross-page text, no off-page writes and no eight-paragraph limit passed");
+
+prepare("Page one\r\r", 0);
+pageEnd = nextPageStart = body.length - 1;
+assert.equal(capture(path).pageEnd, nextPageStart);
+pageStart = anchor = nextPageStart;
+assert.deepEqual(capture(path).paragraphs.map(p => p.text), ["\r"]);
+assert.equal(rangeText({content: () => "Cell 1\r\u0007\r\u0007Below table\r"}), "Cell 1\u0007\u0007Below table\r");

@@ -8,7 +8,7 @@ Review AI suggestions inside Microsoft Word and PowerPoint on macOS. Press **Tab
 
 ## Editing in Office
 
-- **Word** previews revisions, new paragraphs, heading styles and sourced images at the lower left. Press Tab to accept or continue typing to refresh the suggestion.
+- **Word** considers the entire body page containing the caret. It can revise another paragraph on that page or proactively find an image that helps explain the subject. Review the proposed change at the lower left. Press Tab to accept or continue typing to refresh the suggestion.
 - **PowerPoint** previews changes to slide text, layout and images. It searches for public images automatically and accepts optional reference pictures. While editing slide text, use ⌥⌘Return or the shortcut shown in the preview.
 - **Switching apps** hands prediction to the foreground editor. Other apps put the assistant on standby. A preview left visible for 15 seconds gives way to another prediction.
 
@@ -18,7 +18,7 @@ The menu bar symbol changes as Office Cursor reads, predicts, searches, previews
 
 <table><tr><td width="29%"><a href="docs/media/source/menu-usage.png"><img src="docs/media/source/menu-usage.png" alt="Menu bar panel with local suggestion and acceptance counts" /></a></td><td width="71%"><a href="docs/media/source/workspace-general.png"><img src="docs/media/source/workspace-general.png" alt="General settings for appearance, Tab and launch at login" /></a></td></tr></table>
 
-[Full-size Word preview](docs/media/source/word-inline-72.png) · [Build 72 verification](docs/OFFICE-CURSOR-QA.md#foreground-office-workflow-build-72) · [Roadmap](docs/OFFICE-CURSOR-PLAN.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
+[Full-size Word preview](docs/media/source/word-inline-72.png) · [Build 73 whole-page and image tests](docs/OFFICE-CURSOR-QA.md#whole-page-word-predictions-build-73) · [Roadmap](docs/OFFICE-CURSOR-PLAN.md) · [Contributing](CONTRIBUTING.md) · [MIT license](LICENSE)
 
 <details>
 <summary>Earlier demos · consecutive edits, image search and editable examples</summary>

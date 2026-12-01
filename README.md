@@ -8,7 +8,7 @@
 
 ## 在文稿里使用
 
-- **Word** 根据光标所在段落提出建议。左下角可核对改写、插入段落、标题样式和图片建议。按 Tab 采纳，继续输入会刷新建议。
+- **Word** 根据光标所在的整页正文提出建议，可以改同页其他段落，也会在图片能解释内容时主动联网寻找配图。左下角可核对改写、插入段落、标题样式和图片建议。按 Tab 采纳，继续输入会刷新建议。
 - **PowerPoint** 跟随当前页，预览文字、布局或配图修改。需要图片时会自动搜索公开素材，也可以提供参考图。编辑文本时使用 ⌥⌘Return，以预览上显示的快捷键为准。
 - **切换应用** 时，Word 和 PowerPoint 会自动交接，切到其他应用则待命。预览在前台停留 15 秒未采纳，会继续寻找建议。
 
@@ -18,7 +18,7 @@
 
 <table><tr><td width="29%"><a href="docs/media/source/menu-usage.png"><img src="docs/media/source/menu-usage.png" alt="菜单栏按天统计生成建议和采纳次数" /></a></td><td width="71%"><a href="docs/media/source/workspace-general.png"><img src="docs/media/source/workspace-general.png" alt="通用设置里的外观、Tab 快捷键和登录启动" /></a></td></tr></table>
 
-[查看 Word 预览原图](docs/media/source/word-inline-72.png) · [第 72 版实测记录](docs/OFFICE-CURSOR-QA.md#foreground-office-workflow-build-72) · [路线图](docs/OFFICE-CURSOR-PLAN.md) · [参与贡献](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
+[查看 Word 预览原图](docs/media/source/word-inline-72.png) · [第 73 版整页与配图实测](docs/OFFICE-CURSOR-QA.md#whole-page-word-predictions-build-73) · [路线图](docs/OFFICE-CURSOR-PLAN.md) · [参与贡献](CONTRIBUTING.md) · [MIT 许可证](LICENSE)
 
 <details>
 <summary>历史演示 · 连续采纳、自动配图与可编辑示例</summary>

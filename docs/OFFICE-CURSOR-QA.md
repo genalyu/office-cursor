@@ -2,6 +2,12 @@
 
 This record traces the combined Office Cursor application from its first native Word adapter through the published previews. Each section identifies the version or component tested.
 
+## Whole-page Word predictions (build 73)
+
+With the caret at the title of a public four-paragraph document about the Topaz Solar Farm, the signed-in Codex CLI received the current page and an empty editing instruction. It proposed an image for the third paragraph. The production picture search returned a public-domain satellite image, and the Word bridge embedded it at the proposed anchor. A fresh capture found its attribution on the page. [Wikimedia Commons source](https://commons.wikimedia.org/wiki/File:Topaz_Solar_Farm,_California_Valley.jpg)
+
+Desktop Word pagination tests cover a page with more than eight paragraphs, edits away from the caret, and a paragraph split across two physical pages. Moving the caret to another page invalidated the previous suggestion before writing. An additional two-page table fixture exposed a native offset difference in Word’s end-of-cell marks. After normalizing those marks, capture included all four cell values and the first-page header. Updating the ordinary paragraph after the table preserved the second-page sentinel. Table cells provide read-only context.
+
 ## Foreground Office workflow (build 72)
 
 On a Mac with desktop Word and PowerPoint, `Scripts/test-office-follow.sh` opened disposable copies of the public DOCX and PPTX examples with a local model fixture. The controller produced a Word preview, invoked the slide predictor when PowerPoint came forward, then produced a new Word preview after the slide worker stopped. Switching to Finder returned the controller to standby. The setup window stayed hidden through these transitions and a Launch Services reopen. Invoking its menu action displayed the window.

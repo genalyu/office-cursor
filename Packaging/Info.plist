@@ -17,12 +17,12 @@
 	<key>CFBundleShortVersionString</key>
 	<string>0.1.0</string>
 	<key>CFBundleVersion</key>
-	<string>72</string>
+	<string>73</string>
 	<key>LSMinimumSystemVersion</key>
 	<string>13.0</string>
 	<key>LSUIElement</key>
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Office Cursor 读取当前 PowerPoint 幻灯片或 Word 段落，并将你采纳的修改写入对应文稿。</string>
+	<string>Office Cursor 读取当前 PowerPoint 幻灯片或 Word 当前页，并将你采纳的修改写入对应文稿。</string>
 </dict>
 </plist>

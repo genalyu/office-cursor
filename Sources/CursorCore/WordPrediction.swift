@@ -31,11 +31,12 @@ public struct WordPrediction: Codable, Equatable, Sendable {
         let targets = Dictionary(grouping: baseline.paragraphs, by: \.start)
         for edit in edits {
             guard let candidates = targets[edit.paragraphStart], candidates.count == 1,
-                  let paragraph = candidates.first, paragraph.text.hasSuffix("\r"),
+                  let paragraph = candidates.first, paragraph.readOnly != true,
+                  (paragraph.partial == true ? edit.operation == .replaceText : paragraph.text.hasSuffix("\r")),
                   !edit.after.unicodeScalars.contains(where: {
                       ($0.value < 32 && $0.value != 9) || $0.value == 0x85 || $0.value == 0x2028 || $0.value == 0x2029
                   }), edit.after.utf16.count <= 12000 else { throw PredictionError.invalidSuggestion }
-            if edit.operation != .setAlignment && edit.operation != .setHeadingLevel && paragraph.text.dropLast() != edit.before {
+            if edit.operation != .setAlignment && edit.operation != .setHeadingLevel && paragraph.editableText != edit.before {
                 throw PredictionError.invalidSuggestion
             }
             switch edit.operation {
@@ -87,7 +88,7 @@ public struct WordAPIPredictor {
     }
     public func predict(_ context: WordContext, document: URL, run: PredictionRun = PredictionRun()) throws -> WordPrediction {
         guard context.current.belongs(to: document), context.current.protection == "no document protection", !context.current.trackRevisions,
-              !context.current.paragraphs.isEmpty, context.current.paragraphs.count <= 8 else {
+              !context.current.paragraphs.isEmpty else {
             throw PredictionError.invalidSuggestion
         }
         let schema = ResourcesBundle.value.url(forResource: "word-schema", withExtension: "json")!
@@ -101,6 +102,10 @@ public struct WordAPIPredictor {
         case .cli(let executable):
             output = try StructuredCLI.complete(executable: executable, request: prompt + "\n" + text, schema: schema, run: run)
         }
-        return try WordPrediction.read(output, for: context.current, requireOperation: true)
+        let prediction = try WordPrediction.read(output, for: context.current, requireOperation: true)
+        guard context.allowImages || prediction.edits.first?.operation != .insertImageAfter else {
+            throw PredictionError.invalidSuggestion
+        }
+        return prediction
     }
 }

@@ -185,8 +185,8 @@ final class SetupWindow: NSWindow {
             instruction.text = draft.0
         }
         editorButton.title = word ? "返回 Word" : "返回 PowerPoint"
-        instruction.editor.placeholder = word ? "例如：精简当前段落，保留数字和专有名词" : "例如：把标题改为市场分析，或添加太阳能电站照片"
-        privacy.stringValue = word ? "当前段落、附近上下文和要求会发送给模型。配图时使用主题关键词搜索公开图片。" : "当前页与最近编辑会发送给模型。需要素材时自动联网搜索。"
+        instruction.editor.placeholder = word ? "例如：为本页选一张能说明主题的图片" : "例如：把标题改为市场分析，或添加太阳能电站照片"
+        privacy.stringValue = word ? "当前页正文、已有配图说明和修改要求会发送给模型。需要配图时自动搜索公开素材。" : "当前页与最近编辑会发送给模型。需要素材时自动联网搜索。"
         mediaSettings.isHidden = word
         clearPreview()
     }
@@ -195,7 +195,7 @@ final class SetupWindow: NSWindow {
         if let picture {
             wordScroll.isHidden = true
             previewImage.isHidden = false
-            let anchor = String(paragraph.text.dropLast().prefix(42))
+            let anchor = String(paragraph.editableText.prefix(42))
             let caption = "插入到「" + anchor + "」之后\n" + picture.metadata.title + " · " + picture.metadata.license
             showPreview(image: picture.image, summary: caption, direct: true, source: picture.metadata.sourceURL)
             return NSAttributedString(string: caption, attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor])
@@ -210,7 +210,7 @@ final class SetupWindow: NSWindow {
             guard let from = paragraph.outlineLevel, let to = edit.headingLevel else { return NSAttributedString(string: summary) }
             func label(_ level: Int) -> String { level == 0 ? "正文" : "标题 " + String(level) }
             let title = label(from) + " → " + label(to) + "（使用文稿样式）"
-            content = NSAttributedString(string: title + "\n\n" + String(paragraph.text.dropLast()), attributes: textAttributes)
+            content = NSAttributedString(string: title + "\n\n" + String(paragraph.editableText), attributes: textAttributes)
         case .setAlignment:
             guard let from = paragraph.alignment, let to = WordAlignment(rawValue: edit.after) else { return NSAttributedString(string: summary) }
             let detail = to == .distributed ? "（字间距以 Word 排版为准）" : ""
@@ -218,7 +218,7 @@ final class SetupWindow: NSWindow {
                                                     attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.secondaryLabelColor])
             let style = NSMutableParagraphStyle()
             style.alignment = to.previewAlignment
-            preview.append(NSAttributedString(string: String(paragraph.text.dropLast()), attributes: [
+            preview.append(NSAttributedString(string: String(paragraph.editableText), attributes: [
                 .paragraphStyle: style, .font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.labelColor
             ]))
             content = preview

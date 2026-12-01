@@ -1,5 +1,10 @@
 # Changelog
 
+## Office Cursor preview — build 73
+
+- Read the Word body page containing the caret using native pagination. All paragraphs on that page can inform the next suggestion, including visible fragments of cross-page paragraphs.
+- Consider relevant sourced pictures during automatic prediction, using existing visual anchors and descriptions to avoid duplication. Accepted pictures retain their source and license.
+
 ## Office Cursor preview — build 72
 
 - Launch and reopen quietly. Office Cursor follows the foreground Word or PowerPoint document and suspends the previous session when the user switches away. A single pause preference covers both editors. Unaccepted suggestions advance after 15 seconds of visible review in either editor.

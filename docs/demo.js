@@ -1,10 +1,10 @@
 const english = new URLSearchParams(location.search).get('lang') === 'en';
 const copy = {
-  foreground:'Current version tour',foregroundMeta:'13 sec · Build 72',
+  foreground:'Interface tour',foregroundMeta:'13 sec · Build 72',
   wordImage:"Find a Word image", wordImageMeta:"11 sec · Actual screenshots",
   word:"Edit a Word paragraph", wordMeta:"9 sec · Actual screenshots",
-  skip:'Skip to video',source:'GitHub source',eyebrow:'Office Cursor · macOS preview 72',
-  heading:'Press Tab to accept edits in Word and PowerPoint.',lead:'Office Cursor stays in the menu bar and follows the foreground document. Review suggestions at the lower left, keep typing to refresh them, or switch to another app to put prediction on standby.',
+  skip:'Skip to video',source:'GitHub source',eyebrow:'Office Cursor · macOS preview 73',
+  heading:'Press Tab to accept edits in Word and PowerPoint.',lead:'Office Cursor follows the foreground document from the menu bar. It reads the Word page containing the caret or the current PowerPoint slide, and searches for images when they can explain the content. Review suggestions at the lower left or keep typing to refresh them.',
   install:'Download for Apple Silicon',play:'Play demo',pause:'Pause video',native:'Earlier PowerPoint tour',nativeMeta:'24 sec · Actual screenshots',demo:'Full workflow replay',demoMeta:'74 sec · Five accepted edits',promo:'Project overview',promoMeta:'18 sec · Quick introduction',
   disclosure:'These tours use captures of real windows and model previews. The other clips show earlier versions.',
   download:'Download this video',next:'Try Office Cursor',nextBody:'Open a local DOCX or PPTX to review suggestions in your document. For a specific editing request, open the workspace from the menu bar.',guide:'User guide (Chinese)',editableSlide:'Download editable PPTX',wordVerification:'Word verification',verification:'PowerPoint verification',credits:'Sources and capture details',
