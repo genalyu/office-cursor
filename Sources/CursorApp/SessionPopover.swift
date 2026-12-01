@@ -14,10 +14,11 @@ struct SessionOverview: Equatable {
 
 final class PopoverState: ObservableObject {
     @Published var overview = SessionOverview()
+    @Published var updateTitle: String?
     @Published var days: [String: EditingDay] = [:]
 }
 
-enum PopoverAction { case session, general, workspace, quit }
+enum PopoverAction { case session, general, workspace, update, quit }
 
 struct SessionPopover: View {
     @ObservedObject var state: PopoverState
@@ -57,6 +58,7 @@ struct SessionPopover: View {
                 action(info.primary, info.primary.contains("暂停") ? "pause" : (info.primary.contains("解锁") ? "lock.open" : "play"), .session)
                     .disabled(!info.enabled)
             }
+            if let title = state.updateTitle { action(title, "arrow.down.circle", .update) }
             Divider()
             HStack {
                 Button { perform(.workspace) } label: { Label("打开主窗口", systemImage: "macwindow") }

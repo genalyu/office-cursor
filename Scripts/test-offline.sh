@@ -26,6 +26,7 @@ python3 Scripts/test-image-selection.py
 ./Scripts/test-environment.sh
 python3 Scripts/test-native-bootstrap.py
 ./Scripts/test-model-connection.sh
+./Scripts/test-app-update.sh
 ./Scripts/test-preview-placement.sh
 ./Scripts/test-editor-activation.sh
 ./Scripts/test-document-follow.sh

@@ -90,6 +90,7 @@ precondition(OfficeHost(documentURL: URL(string: "file://remote/a.docx")!) == ni
 precondition(OfficeDocument(url: URL(fileURLWithPath: "/tmp/a.docx")) != OfficeDocument(url: URL(fileURLWithPath: "/tmp/a.pptx")))
 final class Mock: URLProtocol {
     static var calls = 0
+    static var replies: [String] = []
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
@@ -105,16 +106,17 @@ final class Mock: URLProtocol {
         precondition(!text.contains("PRIVATE_FULL_BODY") && !text.contains("never-send"))
         precondition(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-only")
         let chat = request.url!.path.hasSuffix("chat/completions")
+        let output = Self.replies.isEmpty ? reply : Self.replies.removeFirst()
         let payload: [String: Any]
         if chat {
             precondition(body["reasoning_effort"] as? String == "low")
             precondition(body["messages"] != nil)
-            payload = ["choices": [["finish_reason": "stop", "message": ["content": reply]]]]
+            payload = ["choices": [["finish_reason": "stop", "message": ["content": output]]]]
         } else {
             precondition(body["store"] as? Bool == false)
             let format = (body["text"] as! [String: Any])["format"] as! [String: Any]
             precondition(format["name"] as? String == "word_prediction")
-            payload = ["status": "completed", "output": [["content": [["type": "output_text", "text": reply]]]]]
+            payload = ["status": "completed", "output": [["content": [["type": "output_text", "text": output]]]]]
         }
         client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: try! JSONSerialization.data(withJSONObject: payload))
@@ -131,10 +133,35 @@ for endpoint in [APISettings.openAIBase, "https://dashscope.aliyuncs.com/compati
     do {
         _ = try model.predict(context, document: URL(fileURLWithPath: "/different/never-send.docx"))
         fatalError("Sent a different document's text")
-    } catch PredictionError.invalidSuggestion { }
+    } catch is WordPredictionDocumentMismatch { }
     precondition(Mock.calls == callsBeforeSwitch)
     let proposed = try model.predict(context, document: URL(fileURLWithPath: baseline.document))
     precondition(proposed == prediction)
+    let invalid = reply.replacingOccurrences(of: "We helps.", with: "Wrong anchor")
+    let document = URL(fileURLWithPath: baseline.document)
+    Mock.replies = [invalid, reply]
+    var repairs = 0
+    let repaired = try model.predict(context, document: document) { repairs += 1 }
+    precondition(repaired == prediction && repairs == 1 && Mock.replies.isEmpty)
+    Mock.replies = [invalid, invalid]
+    let skipped = try model.predict(context, document: document) { repairs += 1 }
+    precondition(skipped.edits.isEmpty && skipped.summary.contains("Word") && repairs == 2 && Mock.replies.isEmpty)
+    enum Stale: Error { case changed }
+    Mock.replies = [invalid]
+    let staleCalls = Mock.calls
+    do {
+        _ = try model.predict(context, document: document) { throw Stale.changed }
+        fatalError("Retried after a page change")
+    } catch Stale.changed {}
+    precondition(Mock.calls == staleCalls + 1)
+    let beforeUnsupported = Mock.calls
+    for snapshot in [raw.replacingOccurrences(of: "no document protection", with: "read only"),
+                     raw.replacingOccurrences(of: "false", with: "true"),
+                     raw.replacingOccurrences(of: #""style":null"#, with: #""readOnly":true"#)] {
+        let state = try JSONDecoder().decode(WordSnapshot.self, from: Data(snapshot.utf8))
+        let idle = try model.predict(WordContext(current: state, instruction: ""), document: document)
+        precondition(idle.edits.isEmpty && Mock.calls == beforeUnsupported)
+    }
     let cancellation = PredictionRun(); cancellation.cancel()
     let before = Mock.calls
     do { _ = try model.predict(context, document: URL(fileURLWithPath: baseline.document), run: cancellation); fatalError("Started cancelled request") } catch { }

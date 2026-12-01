@@ -39,5 +39,6 @@ case "$draft" in
     *) gh release create "$tag" --repo "$repository" --verify-tag --draft \
         --title "Office Cursor $version for Mac" --generate-notes ;;
 esac
-gh release upload "$tag" "dist/$archive" "dist/$archive.sha256" --repo "$repository" --clobber
+build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' Packaging/Info.plist)
+gh release upload "$tag" "dist/$archive#build-$build" "dist/$archive.sha256" --repo "$repository" --clobber
 gh release edit "$tag" --repo "$repository" --draft=false

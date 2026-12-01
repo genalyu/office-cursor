@@ -41,7 +41,7 @@ final class SetupWindow: NSWindow {
     let tabOption = NSSwitch()
     let includePage = NSSwitch()
 
-    init(owner: NSObject, includePageChanged: Selector, chooseImages: Selector, modelSettings: Selector, toggleTab: Selector, prefersTab: Bool, toggleSession: Selector, retry: Selector, returnToEditor: Selector, accept: Selector, dismiss: Selector, submitInstruction: Selector, environmentCheck: Selector) {
+    init(owner: NSObject, includePageChanged: Selector, chooseImages: Selector, modelSettings: Selector, toggleTab: Selector, prefersTab: Bool, toggleSession: Selector, retry: Selector, returnToEditor: Selector, accept: Selector, dismiss: Selector, submitInstruction: Selector, environmentCheck: Selector, checkUpdates: Selector) {
         super.init(contentRect: NSRect(x: 0, y: 0, width: 882, height: 560),
                    styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView], backing: .buffered, defer: false)
         title = "Office Cursor"
@@ -159,9 +159,12 @@ final class SetupWindow: NSWindow {
         appearancePicker.selectedSegment = WorkspaceTheme.selection
         appearancePicker.target = self
         appearancePicker.action = #selector(changeAppearance)
+        let update = NSButton(title: "检查更新…", target: owner, action: checkUpdates)
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "—"
         let general = WorkspaceLayout.page([WorkspaceLayout.label("外观", 15, .semibold),
             WorkspaceLayout.card([WorkspaceLayout.row("明暗", appearancePicker)]),
-            WorkspaceLayout.label("协作偏好", 15, .semibold), WorkspaceLayout.card([WorkspaceLayout.row("用 Tab 采纳可见建议", tabOption), loginItem])])
+            WorkspaceLayout.label("协作偏好", 15, .semibold), WorkspaceLayout.card([WorkspaceLayout.row("用 Tab 采纳可见建议", tabOption), loginItem]),
+            WorkspaceLayout.card([WorkspaceLayout.row("Office Cursor · 第 " + build + " 版", update)])])
         let media = WorkspaceLayout.card([WorkspaceLayout.row("参考图片", assets), WorkspaceLayout.row("向模型提供当前幻灯片截图", includePage)])
         mediaSettings = media
         let config = WorkspaceLayout.page([WorkspaceLayout.label("模型与运行环境", 15, .semibold),

@@ -113,6 +113,7 @@ function capture(expectedDocument) {
             outlineLevel: paragraphOutlineLevel(paragraph)});
     }
     const visuals = [];
+    const inlinePositions = [];
     function collect(collection, floating) {
         for (let i = 0, count = collection.length; i < count; i++) {
             const shape = collection[i], anchor = floating ? shape.anchor : shape.textObject;
@@ -124,12 +125,18 @@ function capture(expectedDocument) {
             if (floating) {
                 try { label = textValue(shape.textFrame.textRange.content()); } catch (_) {}
             }
+            if (!floating) inlinePositions.push(position);
             visuals.push({position, description, label});
         }
     }
     // Word for Mac can omit inline pictures from a range's collection.
     collect(doc.inlineShapes, false);
     collect(doc.shapes, true);
+    // Word can expose an inline picture as a literal "/" in its paragraph text.
+    // Use the same native picture positions that protect the write path.
+    for (const paragraph of paragraphs) {
+        if (inlinePositions.some(pos => pos >= paragraph.start && pos < paragraph.end)) paragraph.readOnly = true;
+    }
     const annotations = pageAnnotations(word, doc, page, pageStart, pageNumber);
     if (String(word.activeDocument.posixFullName()) !== document ||
         Number(bookmark.startOfBookmark()) !== pageStart || Number(bookmark.endOfBookmark()) !== bookmarkEnd ||

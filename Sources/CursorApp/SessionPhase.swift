@@ -73,7 +73,7 @@ enum SessionPhase: String, CaseIterable {
 
     var explanation: String {
         switch self {
-        case .standby: return "Word 或 PowerPoint 到前台后自动预测。"
+        case .standby: return "打开 Word 或 PowerPoint 文稿后自动预测。"
         case .startup: return "正在检查编辑环境。"
         case .read: return "正在核对当前文稿和页面。"
         case .readFailed: return "请确认当前 Office 窗口能正常编辑，处理待办弹窗后重试。无需更换模型密钥。"

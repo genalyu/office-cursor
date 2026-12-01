@@ -136,10 +136,12 @@ function run(args) {
         if (!app.running() || !app.presentations.length) return "null";
         return JSON.stringify(String(app.activePresentation.fullName() || ""));
     }
-    if (args.length === 1 && args[0] === "settled") {
+    if (args.length === 1 && (args[0] === "settled" || args[0] === "settled-background")) {
         ObjC.import("AppKit");
-        const ready = () => Number($.NSEvent.pressedMouseButtons) === 0 &&
-            String(ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)).toLowerCase() === "com.microsoft.powerpoint";
+        const ready = () => {
+            const front = String(ObjC.unwrap($.NSWorkspace.sharedWorkspace.frontmostApplication.bundleIdentifier)).toLowerCase();
+            return front === "com.microsoft.powerpoint" ? Number($.NSEvent.pressedMouseButtons) === 0 : args[0] === "settled-background";
+        };
         if (!ready()) return JSON.stringify("deferred");
         const result = snapshot();
         return ready() ? result : JSON.stringify("deferred");

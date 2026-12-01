@@ -19,15 +19,28 @@ def watch_with_fixture_reader(folder, events):
     root = Path(folder)
     os.environ["PPT_CURSOR_CONTROL_DIRECTORY"] = folder
 
-    def capture(*args, **kwargs):
-        events.send("read")
+    source = root / "test.pptx"
+    source.touch()
+    state = json.dumps(dict(document=str(source), slideID=256, objects=[]))
+
+    def capture(command, **kwargs):
+        if command[-1] == "settled":
+            events.send("confirm")
+        return state
+
+    def prepare(source, page, history, candidate, *args, **kwargs):
+        candidate.mkdir()
+        events.send("prepared")
+
+    def show(command):
+        events.send("shown")
         raise StopIteration
 
     try:
-        with patch.object(staging, "phase", side_effect=events.send), \
-             patch.object(staging.subprocess, "check_output", side_effect=capture), \
-             patch.object(staging, "predict_preview", side_effect=AssertionError("unexpected prediction")):
-            staging.watch_preview(root / "test.pptx", root / "preview")
+        with patch.object(staging.subprocess, "check_output", side_effect=capture), \
+             patch.object(staging, "predict_preview", side_effect=prepare), \
+             patch.object(staging.subprocess, "run", side_effect=show):
+            staging.watch_preview(source, root / "preview", root / "canvas")
     except StopIteration:
         pass
     events.close()
@@ -49,7 +62,7 @@ class DocumentReadTests(unittest.TestCase):
                 self.assertNotIn('/Users/private',str(caught.exception))
                 model.assert_not_called()
 
-    def test_background_worker_wakes_only_for_foreground_or_stop(self):
+    def test_background_preparation_waits_for_focus_before_display(self):
         context = multiprocessing.get_context("spawn")
         for stop in (False, True):
             with self.subTest(stop=stop), tempfile.TemporaryDirectory() as folder:
@@ -62,16 +75,16 @@ class DocumentReadTests(unittest.TestCase):
                 send.close()
                 try:
                     self.assertTrue(receive.poll(8))
-                    self.assertEqual(receive.recv(), "待切回")
-                    (root / "retry").touch()
-                    self.assertFalse(receive.poll(0.65), "Launched a reader while backgrounded")
+                    self.assertEqual(receive.recv(), "prepared")
+                    self.assertFalse(receive.poll(0.65), "Presented a background suggestion")
                     resumed = time.monotonic()
                     if stop:
                         (root / "stop").touch()
                     else:
                         marker.unlink()
                         self.assertTrue(receive.poll(3))
-                        self.assertEqual(receive.recv(), "read")
+                        self.assertEqual(receive.recv(), "confirm")
+                        self.assertEqual(receive.recv(), "shown")
                         print(f"Foreground signal to fixture read notification: {(time.monotonic() - resumed) * 1000:.2f} ms")
                     worker.join(3)
                     self.assertEqual(worker.exitcode, 0)
@@ -82,6 +95,41 @@ class DocumentReadTests(unittest.TestCase):
                         worker.kill()
                         worker.join()
                     receive.close()
+
+    def test_page_changed_before_return_discards_prepared_candidate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "test.pptx"
+            source.touch()
+            marker = root / "powerpoint-background"
+            marker.touch()
+            state = dict(document=str(source), slideID=1, objects=[])
+            requested, shown = [], []
+
+            def capture(command, **kwargs):
+                if command[-1] == "settled":
+                    self.assertFalse(marker.exists())
+                return json.dumps(state)
+
+            def prepare(source, page, history, candidate, *args, **kwargs):
+                requested.append(page)
+                candidate.mkdir()
+                if len(requested) == 1:
+                    state["slideID"] = 2
+                marker.unlink(missing_ok=True)
+
+            def show(command):
+                shown.append(json.loads((Path(command[-1]) / "baseline.json").read_text())["slideID"])
+                raise StopIteration
+
+            with patch.dict(os.environ, PPT_CURSOR_CONTROL_DIRECTORY=folder), \
+                 patch.object(staging.subprocess, "check_output", side_effect=capture), \
+                 patch.object(staging, "predict_preview", side_effect=prepare), \
+                 patch.object(staging.subprocess, "run", side_effect=show), patch.object(staging.time, "sleep"):
+                with self.assertRaises(StopIteration):
+                    staging.watch_preview(source, root / "preview", root / "canvas")
+            self.assertEqual(requested, ["1", "2"])
+            self.assertEqual(shown, [2])
 
     def test_timeout_shows_read_failure_then_recovers(self):
         errors=[subprocess.TimeoutExpired(['reader'],20),

@@ -76,7 +76,9 @@ final class WordSession {
                 func predict(previousQuery: String? = nil, allowImages: Bool = true) throws -> WordPrediction {
                     let context = WordContext(current: state, instruction: instruction, recentlyDismissed: dismissed,
                                               unsuccessfulImageQuery: previousQuery, allowImages: allowImages)
-                    return try model.predict(context, document: document, run: run)
+                    return try model.predict(context, document: document, run: run) {
+                        guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
+                    }
                 }
                 func search(_ query: String) throws -> WordPicture {
                     guard try WordBridge.capture(in: document) == state else { throw Failure.changed }
@@ -141,7 +143,7 @@ final class WordSession {
         }
     }
 
-    /// Run only after foreground input settles, focus returns, or a visible review expires.
+    /// Refresh after input settles, when focus returns, or during a background page check.
     /// Reading an unchanged snapshot never asks the model again.
     var canRecheck: Bool { active && !writing && run == nil }
 

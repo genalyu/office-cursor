@@ -1640,8 +1640,8 @@ def instruction_text(request, source, state):
     return request["text"].strip()
 
 
-def wait_for_powerpoint(control):
-    """Sleep until the controller removes its background marker or stops the session."""
+def wait_for_powerpoint(control, verify=None):
+    """Hold a prepared preview until focus returns, rechecking it after background edits."""
     if control is None:
         return True
     background = control / "powerpoint-background"
@@ -1658,7 +1658,11 @@ def wait_for_powerpoint(control):
             queue.control([changes], 0, 0)
             # Check after registration so a foreground or stop event cannot be lost.
             while background.exists() and not stop.exists():
-                queue.control(None, 1)
+                events = queue.control(None, 1, 4)
+                if background.exists() and not stop.exists() and verify and (not events or (control / "retry").exists()):
+                    if (control / "retry").exists():
+                        raise StalePrediction()
+                    verify()
             return control.is_dir() and not stop.exists()
     finally:
         os.close(descriptor)
@@ -1680,14 +1684,12 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
     deferred_since = None
     reported_wait = False
 
-    def capture():
+    def capture(for_display=False):
         nonlocal timed_out, deferred_since, reported_wait, capture_seconds
-        if background is not None and background.exists():
-            timed_out = False
-            return "deferred"
+        mode = "settled-background" if control and not for_display else "settled"
         capture_started = time.monotonic()
         try:
-            data = subprocess.check_output(["/usr/bin/osascript", "-l", "JavaScript", str(script), "settled"], timeout=20,
+            data = subprocess.check_output(["/usr/bin/osascript", "-l", "JavaScript", str(script), mode], timeout=20,
                                            stderr=subprocess.PIPE)
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError) as error:
             if isinstance(error, subprocess.CalledProcessError) and b"(-1712)" not in (error.stderr or b""):
@@ -1721,7 +1723,7 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
         return None
 
     # A running session keeps searching after empty results or temporary failures.
-    # Wait between attempts, and never infer while PowerPoint is in the background.
+    # Prepare one candidate in the background; presentation requires foreground confirmation.
     review_after = float("inf")
     failures = 0
     empty_rounds = 0
@@ -1736,7 +1738,7 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
     with tempfile.TemporaryDirectory(dir=destination.parent) as directory, render_workspace(Path(directory)):
         scratch = Path(directory)
         while True:
-            if not wait_for_powerpoint(control):
+            if control and (control / "stop").exists():
                 return
             # Keep the accepted snapshot for the follow-up when editing resumes.
             following_acceptance = queued_acceptance is not None
@@ -1895,16 +1897,19 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                 if candidate.exists():
                     confirmation_started = time.monotonic()
                     reads_before_confirmation = capture_seconds
-                    confirmed = capture()
-                    while confirmed == "deferred":
-                        if background is not None and background.exists():
-                            if not wait_for_powerpoint(control):
+                    try:
+                        while True:
+                            if not wait_for_powerpoint(control, check_current):
                                 return
-                            confirmed = capture()
-                            continue
-                        phase("读取失败" if timed_out else "待切回")
-                        time.sleep(0.5)
-                        confirmed = capture()
+                            confirmed = capture(for_display=True)
+                            if confirmed != "deferred":
+                                break
+                            phase("读取失败" if timed_out else "待切回")
+                            time.sleep(0.5)
+                    except StalePrediction:
+                        shutil.rmtree(candidate)
+                        last_prediction = None
+                        continue
                     if confirmed == state and file_revision(source) == source_revision:
                         (candidate / "baseline.json").write_text(json.dumps(state))
                         metrics_file = candidate / "metrics.json"
@@ -1971,7 +1976,7 @@ def watch_preview(source, destination, session_canvas=None, references=(), inclu
                 # Keep the selection immediately preceding the next edit.
                 history[-1] = refreshed_snapshot(history[-1], state)
                 phase("等待重试" if review_after != float("inf") else ("连接异常" if failures else "待编辑"))
-            time.sleep(0.5)
+            time.sleep(3 if background and background.exists() and last_prediction is not None else 0.5)
 
 
 if __name__ == "__main__":

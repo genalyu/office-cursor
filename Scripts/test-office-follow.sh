@@ -38,23 +38,26 @@ cat > "$scratch/codex" <<'PY'
 #!/usr/bin/env python3
 import json
 import sys
-import time
 from pathlib import Path
 
-prompt = sys.stdin.read()
-try:
-    context = json.loads(prompt.splitlines()[-1])
+context = json.loads(sys.stdin.read().splitlines()[-1])
+if "paragraphs" in context:
+    counter = "word-requests"
     paragraph = context["paragraphs"][0]
-except (ValueError, IndexError, TypeError, KeyError):
-    Path(__file__).with_name("slide-request").touch()
-    time.sleep(60)
-    sys.exit(0)
-with Path(__file__).with_name("word-requests").open("a") as record:
+    before = paragraph["text"].rstrip("\r")
+    edits = [] if before == "Reviewed in Word" else [
+        dict(operation="replaceText", paragraphStart=paragraph["start"], before=before, after="Reviewed in Word")]
+    proposal = dict(summary="Reviewed in Word", edits=edits)
+else:
+    counter = "slide-requests"
+    shape = next(shape for shape in context["shapes"] if "text" in shape["textEditFields"])
+    proposal = dict(summary="Review first label", replaceID=shape["replaceID"], drawing="",
+                    textEdit=dict(text="Reviewed", fontSize=None, textBold=None, textItalic=None),
+                    referenceID=None, placement=None, imageSearch=None, shapeInsert=None)
+with Path(__file__).with_name(counter).open("a") as record:
     record.write("1")
-edit = dict(operation="replaceText", paragraphStart=paragraph["start"],
-            before=paragraph["text"].rstrip("\r"), after="Reviewed in Word")
 target = Path(sys.argv[sys.argv.index("--output-last-message") + 1])
-target.write_text(json.dumps(dict(summary="Public fixture", edits=[edit])))
+target.write_text(json.dumps(proposal))
 PY
 chmod +x "$scratch/codex"
 # Ensure no unrelated document is foreground when the controller starts.

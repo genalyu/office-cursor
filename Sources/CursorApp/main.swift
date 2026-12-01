@@ -12,6 +12,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private let commandMenu = NSMenu()
+    private let updater = ReleaseUpdater()
     private let activity = EditingActivity()
     private let overview = PopoverState()
     private let sessionPopover = NSPopover()
@@ -20,12 +21,13 @@ final class Controller: NSObject, NSApplicationDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
     private let status = NSMenuItem(title: "打开要编辑的 PowerPoint 文稿", action: nil, keyEquivalent: "")
     private let toggle = NSMenuItem(title: "开始预测", action: #selector(toggleMonitoring), keyEquivalent: "")
-    private lazy var setup = SetupWindow(owner: self, includePageChanged: #selector(refreshNativeSettings), chooseImages: #selector(chooseImages), modelSettings: #selector(chooseModel), toggleTab: #selector(toggleTab), prefersTab: useTab, toggleSession: #selector(toggleMonitoring), retry: #selector(retryPrediction), returnToEditor: #selector(returnToPowerPoint), accept: #selector(accept), dismiss: #selector(dismiss), submitInstruction: #selector(submitInstruction), environmentCheck: #selector(openEnvironment))
+    private lazy var setup = SetupWindow(owner: self, includePageChanged: #selector(refreshNativeSettings), chooseImages: #selector(chooseImages), modelSettings: #selector(chooseModel), toggleTab: #selector(toggleTab), prefersTab: useTab, toggleSession: #selector(toggleMonitoring), retry: #selector(retryPrediction), returnToEditor: #selector(returnToPowerPoint), accept: #selector(accept), dismiss: #selector(dismiss), submitInstruction: #selector(submitInstruction), environmentCheck: #selector(openEnvironment), checkUpdates: #selector(checkUpdates))
     private lazy var environmentWindow = EnvironmentWindow(modelState: { [weak self] in
         if self?.api != nil { return .unlockedAPI }
         if ModelSettings.hasSavedConnection { return .savedAPI }
         return self?.codexExecutable != nil ? .cli : .missing
     }, configureModel: { [weak self] in self?.chooseModel() })
+    @objc private func checkUpdates() { updater.checkManually() }
     @objc private func openEnvironment() { environmentWindow.show(for: host) }
     private var host: OfficeHost = .powerPoint
     private var wordDocument: URL?
@@ -64,10 +66,41 @@ final class Controller: NSObject, NSApplicationDelegate {
         self.updateSessionControls()
     }
 
-    private var foregroundEditor: OfficeHost? {
-        OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier)
-    }
     private var observedEditor: OfficeHost?
+    private var editorsWithoutDocument = Set<OfficeHost>()
+
+    private func predictionEditor() -> OfficeHost? {
+        if let front = OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) { return front }
+        let officeApps = NSWorkspace.shared.runningApplications.filter { OfficeHost(bundleIdentifier: $0.bundleIdentifier) != nil }
+        let candidates = officeApps.filter { app in
+            guard let editor = OfficeHost(bundleIdentifier: app.bundleIdentifier) else { return false }
+            return !editorsWithoutDocument.contains(editor)
+        }
+        let running = candidates.isEmpty ? officeApps : candidates
+        if let observedEditor, running.contains(where: { OfficeHost(bundleIdentifier: $0.bundleIdentifier) == observedEditor }) {
+            return observedEditor
+        }
+        // On a quiet launch use the foremost Office window behind the user's current app.
+        guard running.count > 1 else { return OfficeHost(bundleIdentifier: running.first?.bundleIdentifier) }
+        let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+        for window in windows where window[kCGWindowLayer as String] as? Int == 0 {
+            if let pid = window[kCGWindowOwnerPID as String] as? pid_t,
+               let app = running.first(where: { $0.processIdentifier == pid }) {
+                return OfficeHost(bundleIdentifier: app.bundleIdentifier)
+            }
+        }
+        return OfficeHost(bundleIdentifier: running.first?.bundleIdentifier)
+    }
+    private func waitForOfficeDocument(in editor: OfficeHost) {
+        guard startup.followsOffice else { return }
+        if OfficeHost(bundleIdentifier: NSWorkspace.shared.frontmostApplication?.bundleIdentifier) == nil {
+            let running = Set(NSWorkspace.shared.runningApplications.compactMap { OfficeHost(bundleIdentifier: $0.bundleIdentifier) })
+            editorsWithoutDocument.insert(editor)
+            if running.isSubset(of: editorsWithoutDocument) { editorsWithoutDocument.removeAll() }
+        }
+        scheduleForegroundCheck(after: predictionEditor() == editor ? 2 : 0)
+    }
+
     private var foregroundCheck: DispatchWorkItem?
     private var badgePhase: Phase?
 
@@ -80,10 +113,7 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private func followForeground() {
         guard !terminationPending, !connectingModel, modelLookup == nil else { return }
-        // Settings and explicit requests keep the document the user was just editing.
-        let frontApp = NSWorkspace.shared.frontmostApplication
-        if let identifier = Bundle.main.bundleIdentifier, frontApp?.bundleIdentifier == identifier { return }
-        let editor = OfficeHost(bundleIdentifier: frontApp?.bundleIdentifier)
+        let editor = predictionEditor()
         observedEditor = editor
         setup.displayHost(editor?.displayName ?? "等待 Office")
         if host != editor || !startup.followsOffice {
@@ -153,11 +183,11 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.wordDocument = url
                     self.setPhase(.ready)
                     self.message("已定位文稿，将根据光标所在页生成建议。")
-                    if startOnSelection, self.foregroundEditor == .word, self.startup.followsOffice { self.generateWord("") }
+                    if startOnSelection, self.predictionEditor() == .word, self.startup.followsOffice { self.generateWord("") }
                 case .success(nil):
                     self.setPhase(.document)
-                    self.message("等待前台 Word 打开本地 DOCX。")
-                    if self.foregroundEditor == .word && self.startup.followsOffice { self.scheduleForegroundCheck(after: 2) }
+                    self.message("等待 Word 打开本地 DOCX。")
+                    self.waitForOfficeDocument(in: .word)
                 case .failure(let error):
                     self.setPhase(.readFailed)
                     self.message(error.localizedDescription)
@@ -221,6 +251,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private lazy var shortcut = AcceptShortcut { [weak self] in self?.accept() }
     private var timer: Timer?
     private var observer: NSObjectProtocol?
+    private var launchObserver: NSObjectProtocol?
     private var terminationObserver: NSObjectProtocol?
     private var dragMonitor: Any?
 
@@ -263,17 +294,30 @@ final class Controller: NSObject, NSApplicationDelegate {
         item.button?.target = self
         item.button?.action = #selector(openStatusItem(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        updater.onChange = { [weak self] title in self?.overview.updateTitle = title }
+        updater.start()
         sessionPopover.behavior = .transient
         setPhase(.startup)
         restoreModelConnection()
         updateTimer()
         observer = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
-                                                                     object: nil, queue: .main) { [weak self] _ in
+                                                                     object: nil, queue: .main) { [weak self] event in
             guard let self else { return }
+            if let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+               let editor = OfficeHost(bundleIdentifier: app.bundleIdentifier) {
+                self.observedEditor = editor
+                self.editorsWithoutDocument.removeAll()
+            }
             if let directory = self.nativeDirectory { self.updateWorkerFocus(in: directory) }
             if self.host == .word { self.wordInline.focusChanged() }
             self.scheduleForegroundCheck()
             self.updateTimer()
+        }
+        launchObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification,
+                                                                            object: nil, queue: .main) { [weak self] event in
+            guard let app = event.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  OfficeHost(bundleIdentifier: app.bundleIdentifier) != nil else { return }
+            self?.scheduleForegroundCheck()
         }
         terminationObserver = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didTerminateApplicationNotification,
                                                                                 object: nil, queue: .main) { [weak self] event in
@@ -309,6 +353,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func performPopover(_ action: PopoverAction) {
         sessionPopover.performClose(nil)
         switch action {
+        case .update: updater.openAvailable()
         case .session:
             toggleMonitoring()
         case .general, .workspace:
@@ -354,7 +399,7 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     private func checkForDocument(userRequested: Bool = false) {
         guard host == .powerPoint, awaitingDocument, documentLookup == nil, nativeProcess == nil,
-              frontmost || userRequested else { return }
+              (startup.followsOffice && predictionEditor() == .powerPoint) || userRequested else { return }
         if !NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.Powerpoint").isEmpty {
             openNativeSession(userRequested: userRequested)
         } else {
@@ -384,7 +429,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async {
                 guard self.documentLookup == request else { return }
                 self.documentLookup = nil
-                guard self.frontmost || (userRequested && NSApp.isActive) else {
+                guard (self.startup.followsOffice && self.predictionEditor() == .powerPoint) || (userRequested && NSApp.isActive) else {
                     self.setPhase(.document)
                     self.scheduleForegroundCheck()
                     return
@@ -395,7 +440,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 case .success(nil):
                     self.setPhase(.document)
                     self.message("请打开或保存本地 PPTX")
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { self.checkForDocument() }
+                    self.waitForOfficeDocument(in: .powerPoint)
                 case .failure(let error):
                     self.awaitingDocument = false
                     self.setPhase(.readFailed)
@@ -596,6 +641,7 @@ final class Controller: NSObject, NSApplicationDelegate {
             if self.terminationPending {
                 self.terminationPending = false
                 NSApp.reply(toApplicationShouldTerminate: false)
+                self.updater.cancelRestart()
             }
         }
         // Keep process ownership and its private directory until the output reader
@@ -703,7 +749,11 @@ final class Controller: NSObject, NSApplicationDelegate {
         return .terminateNow
     }
 
-    func applicationWillTerminate(_ notification: Notification) { inference?.cancel() }
+    func applicationWillTerminate(_ notification: Notification) {
+        if wordSession.active { wordSession.stop() }
+        inference?.cancel()
+        updater.finishOnQuit()
+    }
 
     private var frontmost: Bool {
         NSWorkspace.shared.frontmostApplication?.bundleIdentifier?.lowercased() == "com.microsoft.powerpoint"
@@ -847,8 +897,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         guard !stoppingNativeSession else { return }
         if nativeProcess != nil {
             sendSessionCommand("retry")
-            message("已请求重新预测，切回 PowerPoint 后继续")
-            NSRunningApplication.runningApplications(withBundleIdentifier: "com.microsoft.Powerpoint").first?.activate(options: [])
+            message("正在重新预测当前页。")
             return
         }
         guard monitoring, let context = failedContext else { return }
@@ -956,16 +1005,16 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func followPowerPointDocument() {
-        guard !stoppingNativeSession, followsActiveDocument, frontmost, phase != .apply, let process = nativeProcess, let document = nativeDocument,
+        guard !stoppingNativeSession, followsActiveDocument, phase != .apply, let process = nativeProcess, let document = nativeDocument,
               !checkingDocument, Date() >= nextDocumentCheck else { return }
-        nextDocumentCheck = Date().addingTimeInterval(2)
+        nextDocumentCheck = Date().addingTimeInterval(frontmost ? 2 : 5)
         checkingDocument = true
         let observationGeneration = documentFollow.generation
         DispatchQueue.global(qos: .utility).async {
             let result = Result { try PowerPointBridge.currentDocumentURL() }
             DispatchQueue.main.async {
                 self.checkingDocument = false
-                guard !self.stoppingNativeSession, self.nativeProcess === process, self.frontmost, case .success(let current?) = result else { return }
+                guard !self.stoppingNativeSession, self.nativeProcess === process, case .success(let current?) = result else { return }
                 guard self.documentFollow.shouldFollow(current, active: document, generation: observationGeneration,
                                                       applying: self.phase == .apply) else {
                     if current.resolvingSymlinksInPath() != document.resolvingSymlinksInPath() {
@@ -987,7 +1036,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         case .startup, .read, .predict, .search, .render, .apply, .stopping: elapsed = true
         default: elapsed = false
         }
-        let needed = elapsed || (frontmost && (monitoring || nativeProcess != nil))
+        let needed = elapsed || (frontmost && monitoring) || nativeProcess != nil
         if needed && timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: 0.7, repeats: true) { [weak self] _ in self?.poll() }
             timer?.tolerance = 0.1

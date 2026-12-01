@@ -25,7 +25,7 @@ enum StagedPreview {
               let powerpoint = NSWorkspace.shared.frontmostApplication,
               powerpoint.bundleIdentifier?.lowercased() == "com.microsoft.powerpoint",
               let window = PowerPointWindow.front(of: powerpoint),
-              try PowerPointBridge.capture() == baseline else {
+              try PowerPointBridge.capture() == baseline, powerpoint.isActive else {
             throw CocoaError(.userCancelled)
         }
         let checkSeconds = ProcessInfo.processInfo.systemUptime - checkStarted
@@ -69,6 +69,7 @@ enum StagedPreview {
         view.image = artwork
         view.imageScaling = .scaleAxesIndependently
         panel.contentView = view
+        guard powerpoint.isActive else { throw CocoaError(.userCancelled) }
         panel.orderFrontRegardless()
         let proposal = try? JSONDecoder().decode(Prediction.self, from: Data(contentsOf: directory.appendingPathComponent("accept.json")))
         struct Target: Decodable { let operation: String; let presetTarget: String? }

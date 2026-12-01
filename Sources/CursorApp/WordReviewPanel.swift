@@ -96,6 +96,7 @@ final class WordInlineReview {
     let panel: WordReviewPanel
     private lazy var hotkey = AcceptShortcut { [weak self] in self?.acceptVisible() }
     private var timer: Timer?
+    private var backgroundTimer: Timer?
     private var hasPreview = false
     private var validated = false
     private var checking = false
@@ -139,6 +140,18 @@ final class WordInlineReview {
     }
 
     func focusChanged() {
+        if session.active && editor == nil {
+            if backgroundTimer == nil {
+                backgroundTimer = Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in
+                    guard let self, self.editor == nil, self.session.canRecheck else { return }
+                    self.session.recheck(whileCurrent: { [weak self] in self?.editor == nil }) { _ in }
+                }
+                backgroundTimer?.tolerance = 0.5
+            }
+        } else {
+            backgroundTimer?.invalidate()
+            backgroundTimer = nil
+        }
         guard session.active, editor != nil else {
             timer?.invalidate()
             timer = nil

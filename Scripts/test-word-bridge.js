@@ -126,3 +126,14 @@ assert.equal(capture(path).pageEnd, nextPageStart);
 pageStart = anchor = nextPageStart;
 assert.deepEqual(capture(path).paragraphs.map(p => p.text), ["\r"]);
 assert.equal(rangeText({content: () => "Cell 1\r\u0007\r\u0007Below table\r"}), "Cell 1\u0007\u0007Below table\r");
+
+prepare("Text\r/\rCaption\r", 0);
+doc.inlineShapes.push({textObject: {startOfContent: () => 5, storyType: () => "main text story"},
+    alternativeText: () => "Existing photo"});
+const pictured = capture(path);
+assert.deepEqual(pictured.paragraphs.map(p => p.readOnly), [false, true, false]);
+assert.equal(pictured.visuals.length, 1);
+assert.throws(() => apply({baseline: pictured, proposal: {edits: [
+    {operation: "replaceText", paragraphStart: 5, before: "/", after: "x"}
+]}}), /WORD_UNSUPPORTED/);
+assert.equal(writes, 0);
