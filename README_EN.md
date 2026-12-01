@@ -52,7 +52,7 @@ Complex replacements may require saving a suggested copy. The floating preview s
 
 ## Download
 
-[Apple Silicon preview v0.1.0-preview.71](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.71/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.71)
+[Apple Silicon preview v0.1.0-preview.72](https://github.com/genalyu/office-cursor/releases/download/v0.1.0-preview.72/office-cursor-macOS-arm64.zip) · [Release notes and checksum](https://github.com/genalyu/office-cursor/releases/tag/v0.1.0-preview.72)
 
 Unzip and open `Office Cursor.app`. To start it in the menu bar at login, enable the login option under General. Pausing automatic prediction applies to both editors and persists across restarts. Open the desktop Word or PowerPoint app for the document you want to edit. Click the menu bar icon to open the workspace or settings. App Configuration contains the model connection and environment check. Intel Mac users currently need a source build. This package passed CI tests and packaging checks; it is not Apple-notarized.
 
