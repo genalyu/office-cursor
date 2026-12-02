@@ -1,16 +1,29 @@
-name: Mac preview
+name: macOS build
 on:
   push:
     branches: [main]
-    tags: ['v*-preview.*']
+    tags: ['v*.*.*']
   pull_request:
 permissions:
   contents: read
 jobs:
   package:
+    outputs:
+      build: ${{ steps.version.outputs.build }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Check release version
+        id: version
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          version=$(plutil -extract CFBundleShortVersionString raw Packaging/Info.plist)
+          build=$(plutil -extract CFBundleVersion raw Packaging/Info.plist)
+          case "$GITHUB_REF_NAME" in
+            "v$version"|"v$version-preview.$build") ;;
+            *) echo "Tag disagrees with Info.plist" >&2; exit 1 ;;
+          esac
+          echo "build=$build" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -48,10 +61,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          BUILD: ${{ needs.package.outputs.build }}
           REPOSITORY: ${{ github.repository }}
         run: |
           cd dist
           sha256sum --check *.sha256
-          gh release create "$TAG" *.zip *.sha256 --repo "$REPOSITORY" --verify-tag --prerelease \
-            --title "Office Cursor $TAG" \
-            --notes "macOS preview for the CPU architecture named in the ZIP. Requires macOS 13+, desktop Microsoft Word or PowerPoint and either a signed-in Codex CLI or a supported API connection. The download includes Python and Pillow. PowerPoint uses macOS Quick Look for page previews when LibreOffice is absent. The app is ad-hoc signed and has not been notarized by Apple."
+          case "$TAG" in
+            *-preview.*) flags=(--prerelease) ;;
+            *) flags=(--latest) ;;
+          esac
+          for archive in *.zip; do
+            gh release create "$TAG" "$archive#build-$BUILD" "$archive.sha256" \
+              --repo "$REPOSITORY" --verify-tag "${flags[@]}" \
+              --title "Office Cursor ${TAG#v}" \
+              --notes "Apple Silicon · macOS 13+ · Microsoft PowerPoint or Word. Includes the macOS app and its Python runtime. Installation instructions are in the repository README. The app is ad-hoc signed."
+          done

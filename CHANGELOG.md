@@ -1,5 +1,11 @@
 # Changelog
 
+## Office Cursor 0.9.0
+
+- Prepare suggestions for the current PowerPoint slide or Word page while Office is in the background. Review the suggestion when you return.
+- Open the same quick panel with either mouse button on the menu bar icon.
+- Install verified updates from GitHub Releases in the app.
+
 ## Office Cursor preview — build 73
 
 - Read the Word body page containing the caret using native pagination. All paragraphs on that page can inform the next suggestion, including visible fragments of cross-page paragraphs.
