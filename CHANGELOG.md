@@ -1,5 +1,11 @@
 # Changelog
 
+## Office Cursor 0.9.1
+
+- Recognize PowerPoint compatibility objects when matching slide layers to the saved file.
+- Pause or resume prediction anywhere on the quick-panel action row and see the new state immediately.
+- Use the new profile-and-heart application icon.
+
 ## Office Cursor 0.9.0
 
 - Prepare suggestions for the current PowerPoint slide or Word page while Office is in the background. Review the suggestion when you return.

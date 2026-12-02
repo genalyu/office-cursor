@@ -40,6 +40,36 @@ class TextEditTests(unittest.TestCase):
                              referenceID=None, placement=None, imageSearch=None,
                              textEdit=dict(text="Research & <discover>", fontSize=28))
 
+    def test_alternate_content_counts_once_in_native_layer_order(self):
+        slide = "ppt/slides/slide1.xml"
+        wrapped = self.folder / "compatible.pptx"
+        with ZipFile(self.source) as original, ZipFile(wrapped, "w") as dest:
+            for entry in original.infolist():
+                data = original.read(entry)
+                if entry.filename == slide:
+                    doc = staging.minidom.parseString(data)
+                    tree, = doc.getElementsByTagNameNS(P, "spTree")
+                    shape = tree.getElementsByTagNameNS(P, "sp")[1]
+                    wrapper = doc.createElementNS(staging.MC, "mc:AlternateContent")
+                    wrapper.setAttribute("xmlns:mc", staging.MC)
+                    tree.replaceChild(wrapper, shape)
+                    for tag in ("Choice", "Fallback"):
+                        branch = doc.createElementNS(staging.MC, "mc:" + tag)
+                        if tag == "Choice":
+                            branch.setAttribute("Requires", "a")
+                        branch.appendChild(shape.cloneNode(True))
+                        wrapper.appendChild(branch)
+                    data = doc.toxml(encoding="utf-8")
+                dest.writestr(entry, data)
+        baseline = self.folder / "wrapped-baseline.pptx"
+        staging.copy_live_geometry(wrapped, "256", self.state, baseline)
+        with ZipFile(baseline) as output:
+            doc = staging.minidom.parseString(output.read(slide))
+            tree, = doc.getElementsByTagNameNS(P, "spTree")
+            self.assertEqual(len(staging.native_shape_index(tree)), len(self.state["objects"]))
+            self.assertEqual(len(tree.getElementsByTagNameNS(staging.MC, "Fallback")), 1)
+            self.assertEqual(len(staging.model_shapes(tree, self.state)), len(self.state["objects"]) - 1)
+
     def test_preserves_styles_and_produces_native_edit(self):
         drawing = staging.expand_text_edit(self.proposal, self.shapes)
         acceptance = staging.native_acceptance(self.tree, self.shape["replaceID"], drawing, self.state, "Edit")

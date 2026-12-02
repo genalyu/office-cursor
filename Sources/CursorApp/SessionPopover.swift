@@ -128,8 +128,10 @@ struct SessionPopover: View {
     }
     private func action(_ title: String, _ icon: String, _ target: PopoverAction) -> some View {
         Button { perform(target) } label: {
-            HStack { Label(title, systemImage: icon); Spacer(); Image(systemName: "chevron.right").foregroundStyle(.secondary) }
+            Label(title, systemImage: icon)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10).background(card, in: RoundedRectangle(cornerRadius: 8))
+                .contentShape(Rectangle())
         }
     }
 }

@@ -322,7 +322,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func performPopover(_ action: PopoverAction) {
-        sessionPopover.performClose(nil)
+        if action != .session || needsModelUnlock { sessionPopover.performClose(nil) }
         switch action {
         case .update: updater.openAvailable()
         case .session:

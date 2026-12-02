@@ -129,9 +129,22 @@ class DocumentReadError(ValueError):
     pass
 
 
+MC = "http://schemas.openxmlformats.org/markup-compatibility/2006"
+
+
 def native_shape_identities(tree):
     for child in tree.childNodes:
         if child.nodeType != Node.ELEMENT_NODE or child.localName in ("nvGrpSpPr", "grpSpPr", "extLst"):
+            continue
+        if child.namespaceURI == MC and child.localName == "AlternateContent":
+            # PowerPoint exposes one object for equivalent Choice/Fallback representations.
+            # Keep the wrapper intact and use its shared identities only for layer matching.
+            branches = [list(native_shape_identities(branch)) for branch in child.childNodes
+                        if branch.namespaceURI == MC and branch.localName in ("Choice", "Fallback")]
+            keys = {tuple((node.getAttribute("id"), node.getAttribute("name")) for node in branch)
+                    for branch in branches}
+            if len(keys) == 1:
+                yield from branches[0]
             continue
         metadata = next((node for node in child.childNodes if node.namespaceURI == P
                          and node.localName.startswith("nv")), None)
