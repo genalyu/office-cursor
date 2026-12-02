@@ -11,7 +11,6 @@ final class Controller: NSObject, NSApplicationDelegate {
         super.init()
     }
 
-    private let commandMenu = NSMenu()
     private let updater = ReleaseUpdater()
     private let activity = EditingActivity()
     private let overview = PopoverState()
@@ -19,8 +18,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var detailText = ""
     private let startup = StartupPreferences()
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-    private let status = NSMenuItem(title: "打开要编辑的 PowerPoint 文稿", action: nil, keyEquivalent: "")
-    private let toggle = NSMenuItem(title: "开始预测", action: #selector(toggleMonitoring), keyEquivalent: "")
+    private var sessionActionTitle = "开始预测"
     private lazy var setup = SetupWindow(owner: self, includePageChanged: #selector(refreshNativeSettings), chooseImages: #selector(chooseImages), modelSettings: #selector(chooseModel), toggleTab: #selector(toggleTab), prefersTab: useTab, toggleSession: #selector(toggleMonitoring), retry: #selector(retryPrediction), returnToEditor: #selector(returnToPowerPoint), accept: #selector(accept), dismiss: #selector(dismiss), submitInstruction: #selector(submitInstruction), environmentCheck: #selector(openEnvironment), checkUpdates: #selector(checkUpdates))
     private lazy var environmentWindow = EnvironmentWindow(modelState: { [weak self] in
         if self?.api != nil { return .unlockedAPI }
@@ -241,10 +239,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private var applying = false
     private var inFlightContext: EditContext?
     private var hiddenSuggestion: (SlideSnapshot, Prediction)?
-    private let retryItem = NSMenuItem(title: "重试上次预测", action: #selector(retryPrediction), keyEquivalent: "")
-    private var failedContext: EditContext? {
-        didSet { retryItem.isHidden = failedContext == nil && nativeProcess == nil }
-    }
+    private var failedContext: EditContext?
     private var waiting: EditContext?
     private var pending: (SlideSnapshot, Prediction)?
     private var generation = 0
@@ -272,25 +267,6 @@ final class Controller: NSObject, NSApplicationDelegate {
         mainMenu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = editMenu
         NSApp.mainMenu = mainMenu
         item.button?.toolTip = "Office Cursor"
-        let menu = commandMenu
-        menu.addItem(status)
-        menu.addItem(.separator())
-        for (title, action) in [("采纳当前建议", #selector(accept)),
-                                ("忽略当前建议", #selector(dismiss)), ("选择本次编辑的图片素材…", #selector(chooseImages)),
-                                ("清空图片素材", #selector(clearImages)), ("模型连接…", #selector(chooseModel)), ("环境检查…", #selector(openEnvironment)), ("退出 Office Cursor", #selector(quit))] {
-            let entry = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-            entry.target = self
-        }
-        retryItem.target = self
-        retryItem.isHidden = true
-        menu.addItem(retryItem)
-        menu.addItem(tabOption)
-        tabOption.target = self
-        tabOption.state = useTab ? .on : .off
-        toggle.target = self
-        menu.insertItem(toggle, at: 3)
-        let settings = menu.insertItem(withTitle: "打开主窗口…", action: #selector(openSetup), keyEquivalent: "", at: 1)
-        settings.target = self
         item.button?.target = self
         item.button?.action = #selector(openStatusItem(_:))
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -336,11 +312,6 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openStatusItem(_ button: NSStatusBarButton) {
-        if NSApp.currentEvent?.type == .rightMouseUp || NSApp.currentEvent?.modifierFlags.contains(.control) == true {
-            sessionPopover.performClose(nil)
-            commandMenu.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.minY), in: button)
-            return
-        }
         if sessionPopover.isShown { sessionPopover.performClose(nil); return }
         updateOverview()
         overview.days = activity.days
@@ -377,7 +348,8 @@ final class Controller: NSObject, NSApplicationDelegate {
         let value = SessionOverview(editor: observedEditor?.displayName ?? "待命", model: modelLabel,
                                     document: document?.lastPathComponent ?? "",
                                     phase: phase.title(elapsed: Date().timeIntervalSince(phaseStarted)),
-                                    detail: detailText, primary: toggle.title, enabled: toggle.isEnabled)
+                                    detail: detailText, primary: sessionActionTitle,
+                                    enabled: !stoppingNativeSession && !connectingModel && modelLookup == nil)
         if overview.overview != value { overview.overview = value }
     }
 
@@ -414,7 +386,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     }
 
     private func openNativeSession(userRequested: Bool) {
-        guard nativeProcess == nil else { message("开放式预测已启动，可从菜单停止"); return }
+        guard nativeProcess == nil else { message("开放式预测已启动，可在快速面板暂停"); return }
         guard documentLookup == nil else { return }
         let request = UUID()
         documentLookup = request
@@ -652,14 +624,10 @@ final class Controller: NSObject, NSApplicationDelegate {
         defer { if sessionPopover.isShown { updateOverview() } }
         let active = startup.followsOffice
         let locked = needsModelUnlock
-        toggle.title = locked ? "解锁模型连接" : (active ? "暂停自动预测" : "恢复自动预测")
+        sessionActionTitle = locked ? "解锁模型连接" : (active ? "暂停自动预测" : "恢复自动预测")
         setup.setRunning(followsOffice: active, sessionActive: wordSession.active || nativeProcess != nil || monitoring, canRetry: (host == .word && wordDocument != nil) || nativeProcess != nil || failedContext != nil, model: modelLabel, document: host == .word ? wordDocument?.lastPathComponent : nativeDocument?.lastPathComponent, needsUnlock: locked)
         setup.setConnecting(connectingModel)
         setup.setStopping(stoppingNativeSession)
-        toggle.isEnabled = !stoppingNativeSession && !connectingModel && modelLookup == nil
-        retryItem.isEnabled = !stoppingNativeSession
-        retryItem.isHidden = nativeProcess == nil && failedContext == nil
-        retryItem.title = nativeProcess != nil ? "重新预测当前页" : "重试上次预测"
     }
 
     private func sendSessionCommand(_ command: String) {
@@ -728,8 +696,7 @@ final class Controller: NSObject, NSApplicationDelegate {
 
     @objc private func openSetup() {
         updateSessionControls()
-        let prefix = phase.rawValue + " · "
-        setup.update(status.title.hasPrefix(prefix) ? String(status.title.dropFirst(prefix.count)) : phase.explanation)
+        setup.update(detailText)
         NSApp.activate(ignoringOtherApps: true)
         setup.makeKeyAndOrderFront(nil)
     }
@@ -804,7 +771,6 @@ final class Controller: NSObject, NSApplicationDelegate {
             }
         }
         refreshStatusTitle()
-        status.title = next.rawValue
         detailText = next.explanation
         setup.update(next.explanation)
         if sessionPopover.isShown { updateOverview() }
@@ -814,8 +780,7 @@ final class Controller: NSObject, NSApplicationDelegate {
     private func message(_ value: String) {
         detailText = value
         if sessionPopover.isShown { updateOverview() }
-        status.title = phase.rawValue + " · " + value
-        item.button?.toolTip = status.title
+        item.button?.toolTip = phase.rawValue + " · " + value
         setup.update(value)
         if CommandLine.arguments.contains("--verbose") {
             FileHandle.standardError.write(Data((value + "\n").utf8))
@@ -841,14 +806,12 @@ final class Controller: NSObject, NSApplicationDelegate {
         overlay?.orderOut(nil)
         overlay = nil
     }
-    private let tabOption = NSMenuItem(title: "用 Tab 采纳可见建议", action: #selector(toggleTab), keyEquivalent: "")
     private var useTab: Bool { AcceptShortcut.prefersTab }
 
     @objc private func toggleTab() {
         let enabled = !useTab
         AcceptShortcut.prefersTab = enabled
-        tabOption.state = enabled ? .on : .off
-        setup.tabOption.state = tabOption.state
+        setup.tabOption.state = enabled ? .on : .off
         if let (state, proposal) = pending {
             invalidate()
             if frontmost { show(state, proposal) } else { hiddenSuggestion = (state, proposal) }
@@ -944,16 +907,6 @@ final class Controller: NSObject, NSApplicationDelegate {
             self.updateSessionControls()
             self.scheduleForegroundCheck()
         }
-    }
-
-    @objc private func clearImages() {
-        imageImport?.cancel()
-        imageImport = nil
-        invalidate()
-        images.removeAll()
-        predictWithImportedImages = false
-        message("已清空素材")
-        refreshNativeSettings()
     }
 
     @objc private func chooseImages() {
@@ -1062,7 +1015,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                 frame = nil
                 calibratedWindow = nil
                 monitoring = false
-                toggle.title = "开始预测"
+                sessionActionTitle = "开始预测"
                 history.reset()
                 message("PowerPoint 窗口已改变，请重新定位画布")
                 return
@@ -1106,7 +1059,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                             self.frame = nil
                             self.monitoring = false
                             self.history.reset()
-                            self.toggle.title = "开始预测"
+                            self.sessionActionTitle = "开始预测"
                             self.message("页面显示范围已改变，请重新定位幻灯片画布")
                             return
                         }
@@ -1177,7 +1130,7 @@ final class Controller: NSObject, NSApplicationDelegate {
                     self.poll()
                 case .failure(let error):
                     self.failedContext = context
-                    self.message(error.localizedDescription + " · 可从菜单重试上次预测")
+                    self.message(error.localizedDescription + " · 可在主窗口重新预测")
                 }
             }
         }
@@ -1199,7 +1152,7 @@ final class Controller: NSObject, NSApplicationDelegate {
         let canvas = PreviewCanvas(slide: state, suggestion: prediction, frame: NSRect(origin: .zero, size: frame.size), diagnosticBackground: false, images: images, pageImage: localPage)
         guard canvas.canPreviewAllArtwork else {
             failedContext = history.currentContext
-            message("建议中的图片无法预览，可从菜单重试上次预测")
+            message("建议中的图片无法预览，可在主窗口重新预测")
             return
         }
         panel.contentView = canvas
