@@ -6,7 +6,7 @@ Office Cursor 是 MIT 开源的 macOS 菜单栏应用。在 Word 中对照原文
 
 ## 下载版开始
 
-将[首页的安装指令](../README.md#安装)发给 Mac 上的 Codex，即可请它下载、校验并安装。手动安装时，从[项目页](https://genalyu.github.io/office-cursor/#manual)下载 Apple Silicon 预览包，解压后将应用拖入「应用程序」并打开。Word 模式需要桌面版 Word。PowerPoint 模式需要桌面版 PowerPoint。下载包内置 Python 和 Pillow。PowerPoint 在未安装 LibreOffice 时使用 macOS 快速查看生成页面预览。先点「环境检查…」确认这些依赖，再在「模型连接…」选择服务商；已有连接可沿用原密钥。Intel Mac 请使用下方源码构建。
+将[首页的安装指令](../README.md#安装)发给 Mac 上的 Codex，即可请它下载、校验并安装。手动安装时，从[GitHub Releases](https://github.com/genalyu/office-cursor/releases/latest) 下载 Apple Silicon 安装包，解压后将应用拖入「应用程序」并打开。Word 模式需要桌面版 Word。PowerPoint 模式需要桌面版 PowerPoint。下载包内置 Python 和 Pillow。PowerPoint 在未安装 LibreOffice 时使用 macOS 快速查看生成页面预览。先点「环境检查…」确认这些依赖，再在「模型连接…」选择服务商；已有连接可沿用原密钥。Intel Mac 请使用下方源码构建。
 
 ## 从源码开始
 
